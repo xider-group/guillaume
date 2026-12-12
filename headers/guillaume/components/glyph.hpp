@@ -52,8 +52,7 @@ namespace guillaume::components
 	 * the table is drawn as `?`.
 	 * @note The systems of the library always draw with the Outlined
 	 * font: the style is stored (and is part of the measure cache key)
-	 * but does not change the drawing, and the code is not read to choose
-	 * the glyph.
+	 * but does not change the drawing.
 	 *
 	 * @see systems::MeasureGlyph, systems::GlyphRender, entities::Icon
 	 */
@@ -66,7 +65,6 @@ namespace guillaume::components
 		enum class Style { Outlined, Rounded, Sharp };
 
 		private:
-		uint32_t _code {};		 ///< Unicode code point; informative
 		std::string _name {};	 ///< Material Symbols name, e.g. "home"
 		float _fontSize {};		 ///< Font size, in dp
 		Style _style {};		 ///< Font family of the icon
@@ -81,24 +79,6 @@ namespace guillaume::components
 		 * @brief Default destructor for the Glyph component.
 		 */
 		~Glyph(void) = default;
-
-		/**
-		 * @brief Get the stored code point.
-		 * @return The Unicode code point given to setCode(); 0 by default.
-		 */
-		uint32_t getCode(void) const;
-
-		/**
-		 * @brief Store a code point for the glyph.
-		 *
-		 * The render systems resolve the glyph from its name, not from
-		 * this value. Marks the component changed only when the value
-		 * differs.
-		 *
-		 * @param code The Unicode code point.
-		 * @return This component, for chaining.
-		 */
-		Glyph &setCode(uint32_t code);
 
 		/**
 		 * @brief Get the name of the icon.

@@ -29,7 +29,6 @@
 #include "guillaume/ecs/component_registry.hpp"
 #include "guillaume/systems/measure_mesh.hpp"
 
-#include "mocks/engine_mock.hpp"
 #include "mocks/fake_system_io.hpp"
 #include "systems/test_measure_mesh.hpp"
 
@@ -40,12 +39,10 @@ namespace
 	class MeasureMeshFixture: public guillaume::systems::tests::TestMeasureMesh
 	{
 		protected:
-		guillaume::tests::EngineMock engine;
 		guillaume::tests::FakeSystemIO systemIo;
 		std::shared_ptr<utility::RessourceProvider> ressourceProvider =
 			std::make_shared<utility::RessourceProvider>(systemIo);
-		guillaume::systems::MeasureMesh measureMeshSystem { ressourceProvider,
-															engine };
+		guillaume::systems::MeasureMesh measureMeshSystem { ressourceProvider };
 		guillaume::ecs::ComponentRegistry componentRegistry;
 		guillaume::ecs::Entity::Identifier entityIdentifier { 1 };
 

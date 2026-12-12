@@ -143,12 +143,9 @@ namespace guillaume::systems
 	{
 		private:
 		std::shared_ptr<utility::RessourceProvider>
-			_ressourceProvider;			 ///< Provider the measured texts load
-										 ///< their font from
-		utility::Engine &_engine;		 ///< Engine asked to measure the texts
-		std::string _defaultFontPath;	 ///< Path of the regular text font. The
-										 ///< font actually measured comes from
-										 ///< theme::fontPath
+			_ressourceProvider;		 ///< Provider the measured texts load
+									 ///< their font from
+		utility::Engine &_engine;	 ///< Engine asked to measure the texts
 
 		public:
 		/**

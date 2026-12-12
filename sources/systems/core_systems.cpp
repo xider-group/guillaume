@@ -224,7 +224,7 @@ namespace guillaume::systems
 		systemRegistry.registerNewSystem(
 			std::make_unique<systems::Animation>(engine));
 		systemRegistry.registerNewSystem(
-			std::make_unique<systems::MeasureMesh>(ressourceProvider, engine));
+			std::make_unique<systems::MeasureMesh>(ressourceProvider));
 		systemRegistry.registerNewSystem(
 			std::make_unique<systems::MeshRender>(ressourceProvider, engine));
 		systemRegistry.registerNewSystem(

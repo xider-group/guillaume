@@ -94,27 +94,11 @@ namespace guillaume::components
 		return *this;
 	}
 
-	float Text::getLetterSpacing(void) const
-	{
-		return _letterSpacing;
-	}
-
-	Text &Text::setLetterSpacing(float letterSpacing)
-	{
-		if (_letterSpacing == letterSpacing) {
-			return *this;
-		}
-		_letterSpacing = letterSpacing;
-		setHasChanged(true);
-		return *this;
-	}
-
 	Text &Text::setTypeToken(const theme::TypeToken &token)
 	{
 		setFontSize(token.fontSize);
 		setFontWeight(token.fontWeight);
 		setLineHeight(token.lineHeight);
-		setLetterSpacing(token.letterSpacing);
 		return *this;
 	}
 

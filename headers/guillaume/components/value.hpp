@@ -52,7 +52,7 @@ namespace guillaume::components
 	 *   the maximum to it, and a maximum set below the minimum lowers the
 	 *   minimum to it. The bounds can therefore be set in any order.
 	 *
-	 * @see components::Range, systems::Switch, systems::ProgressIndicator
+	 * @see systems::Switch, systems::ProgressIndicator
 	 */
 	class Value: public ecs::Component
 	{

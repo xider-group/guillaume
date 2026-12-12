@@ -89,51 +89,6 @@ namespace guillaume::components::tests
 		EXPECT_FLOAT_EQ(value.getValue(), 2.5f);
 	}
 
-	TEST_F(TestValue, RangeClampsAndOrders)
-	{
-		Range range;
-
-		range.setMax(10.0f);
-		EXPECT_FLOAT_EQ(range.getLow(), 0.0f);
-		EXPECT_FLOAT_EQ(range.getHigh(), 1.0f);
-
-		range.setHigh(8.0f);
-		range.setLow(2.0f);
-
-		EXPECT_FLOAT_EQ(range.getLow(), 2.0f);
-		EXPECT_FLOAT_EQ(range.getHigh(), 8.0f);
-	}
-
-	TEST_F(TestValue, RangeClampsToBounds)
-	{
-		Range range;
-
-		range.setMax(10.0f);
-		range.setHigh(50.0f);
-		EXPECT_FLOAT_EQ(range.getHigh(), 10.0f);
-
-		range.setLow(-5.0f);
-		EXPECT_FLOAT_EQ(range.getLow(), 0.0f);
-	}
-
-	TEST_F(TestValue, RangeHandlerFiresOnChange)
-	{
-		Range range;
-		int calls = 0;
-
-		range.setMax(10.0f);
-		range.setHigh(8.0f);
-		range.setOnChangedHandler([&calls](float, float) {
-			++calls;
-		});
-
-		range.setLow(2.0f);
-		EXPECT_EQ(calls, 1);
-
-		range.setLow(2.0f);
-		EXPECT_EQ(calls, 1);
-	}
-
 	TEST_F(TestValue, ValueSetMinAboveMaxRaisesMax)
 	{
 		Value value;
@@ -173,34 +128,6 @@ namespace guillaume::components::tests
 		value.setMin(10.0f);
 		EXPECT_EQ(calls, 1);
 		EXPECT_FLOAT_EQ(last, 10.0f);
-	}
-
-	TEST_F(TestValue, RangeSetMinAboveMaxRaisesMax)
-	{
-		Range range;
-
-		range.setMin(10.0f);
-		EXPECT_FLOAT_EQ(range.getMin(), 10.0f);
-		EXPECT_FLOAT_EQ(range.getMax(), 10.0f);
-		EXPECT_FLOAT_EQ(range.getLow(), 10.0f);
-		EXPECT_FLOAT_EQ(range.getHigh(), 10.0f);
-
-		range.setMax(20.0f);
-		EXPECT_FLOAT_EQ(range.getMin(), 10.0f);
-		EXPECT_FLOAT_EQ(range.getMax(), 20.0f);
-		EXPECT_FLOAT_EQ(range.getLow(), 10.0f);
-		EXPECT_FLOAT_EQ(range.getHigh(), 10.0f);
-	}
-
-	TEST_F(TestValue, RangeSetMaxBelowMinLowersMin)
-	{
-		Range range;
-
-		range.setMax(-5.0f);
-		EXPECT_FLOAT_EQ(range.getMin(), -5.0f);
-		EXPECT_FLOAT_EQ(range.getMax(), -5.0f);
-		EXPECT_FLOAT_EQ(range.getLow(), -5.0f);
-		EXPECT_FLOAT_EQ(range.getHigh(), -5.0f);
 	}
 
 }	 // namespace guillaume::components::tests

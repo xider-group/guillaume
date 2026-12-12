@@ -28,12 +28,10 @@
 namespace guillaume::systems
 {
 	MeasureMesh::MeasureMesh(
-		std::shared_ptr<utility::RessourceProvider> ressourceProvider,
-		utility::Engine &engine)
+		std::shared_ptr<utility::RessourceProvider> ressourceProvider)
 		: ecs::SystemFiller<components::Mesh, components::Bound,
 							components::Transform>(ecs::Phase::Measure)
 		, _ressourceProvider(ressourceProvider)
-		, _engine(engine)
 	{
 	}
 
