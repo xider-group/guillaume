@@ -14,7 +14,35 @@ jobs:
         uses: actions/checkout@v6.0.2
 
       - name: Install clang-format
-        run: sudo apt-get install -y clang-format
+        run: |
+          set -euo pipefail
+
+          # The Ubuntu mirrors are intermittently unreachable from the
+          # runners (issue #136): retry instead of failing on the first
+          # "Temporary failure resolving" error.
+          apt_install() {
+            local attempt
+            for attempt in 1 2 3; do
+              if sudo apt-get update && sudo apt-get install -y "$@"; then
+                return 0
+              fi
+              echo "::warning::apt-get install $* failed (attempt $attempt of 3)"
+              if [ "$attempt" -lt 3 ]; then
+                sleep 10
+              fi
+            done
+            echo "::error::apt-get install $* failed after 3 attempts"
+            return 1
+          }
+
+          # clang-format 21 is pinned in scripts/clang-format-version.sh;
+          # only install it when that major version is not already there.
+          if command -v clang-format > /dev/null 2>&1 &&
+            clang-format --version | grep -q 'version 21\.'; then
+            echo "clang-format 21 is already installed"
+          else
+            apt_install clang-format
+          fi
 
       - name: Check formatting
         run: |
