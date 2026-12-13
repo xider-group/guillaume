@@ -149,6 +149,14 @@ namespace guillaume
 
 	template<InheritFromScene DefaultSceneType, InheritFromScene... SceneTypes>
 		requires AllDistinct<DefaultSceneType, SceneTypes...>
+	void SceneManager<DefaultSceneType, SceneTypes...>::reflowActiveSceneRoots(
+		void)
+	{
+		getActiveScene()->reflowRootEntitiesInFrontOfView();
+	}
+
+	template<InheritFromScene DefaultSceneType, InheritFromScene... SceneTypes>
+		requires AllDistinct<DefaultSceneType, SceneTypes...>
 	void SceneManager<DefaultSceneType, SceneTypes...>::transitionTo(
 		std::type_index nextType)
 	{

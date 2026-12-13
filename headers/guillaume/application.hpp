@@ -99,16 +99,19 @@ namespace guillaume
 	 * @endcode
 	 *
 	 * **One frame** (routine()), in order:
-	 * 1. the engine polls input; each event is published on the event bus
+	 * 1. the roots of the active scene are laid out again when their bounds
+	 *    changed since the scene was entered
+	 *    (Scene::reflowRootEntitiesInFrontOfView);
+	 * 2. the engine polls input; each event is published on the event bus
 	 *    and queued by the systems that subscribed to its type;
-	 * 2. the engine clears the frame and updates;
-	 * 3. the four phases run on the active scene: Event, Measure, Layout,
+	 * 3. the engine clears the frame and updates;
+	 * 4. the four phases run on the active scene: Event, Measure, Layout,
 	 *    Render. In each phase, every system of the phase runs once over
 	 *    the whole scene (ecs::System::routine);
-	 * 4. the changed flags of the active scene's components are reset
+	 * 5. the changed flags of the active scene's components are reset
 	 *    (ecs::ComponentRegistry::resetChangedFlags);
-	 * 5. a scene switch requested with Scene::goToScene is carried out;
-	 * 6. the engine presents the frame.
+	 * 6. a scene switch requested with Scene::goToScene is carried out;
+	 * 7. the engine presents the frame.
 	 *
 	 * Things to watch out for:
 	 * - Systems belong to the application and are shared by all scenes;

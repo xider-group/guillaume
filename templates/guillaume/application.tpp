@@ -92,11 +92,15 @@ namespace guillaume
 		requires AllDistinct<DefaultSceneType, SceneTypes...>
 	void Application<DefaultSceneType, SceneTypes...>::routine(void)
 	{
-		// Entities are placed once per scene entry (see
-		// SceneManager::enterActiveScene) and are deliberately left untouched
-		// afterwards: re-placing them on view changes would move and rotate
-		// them, defeating the render caches keyed on entity state and making
-		// UI jump when the view turns.
+		// The roots are placed once per scene entry (see
+		// SceneManager::enterActiveScene), with the view captured then. From
+		// then on only a bound change re-runs the placement: the view is
+		// never read again, so a head or view movement still does not move
+		// or rotate the roots, and a re-flow that computes the same poses
+		// leaves the render caches keyed on entity state valid.
+		// It runs before the phases so the Layout phase lays the children
+		// out from the re-placed roots.
+		_sceneManager->reflowActiveSceneRoots();
 		this->getLogger().debug() << "Current view: " << _engine->getView();
 		this->getLogger().debug()
 			<< "Forward vector: "

@@ -60,7 +60,10 @@ namespace guillaume
 	 *
 	 * Every switch goes through the same steps: `onExit()` on the active
 	 * scene, then `onEnter()` on the new one, then
-	 * Scene::placeEntitiesInFrontOfView with the engine's view.
+	 * Scene::placeEntitiesInFrontOfView with the engine's view. That view is
+	 * remembered by the scene, which re-flows the placement from it (never
+	 * from a later view) when a root's bound changes
+	 * (reflowActiveSceneRoots()).
 	 *
 	 * The manager also owns the LocalStorage and the SessionStorage handed
 	 * to every scene. The LocalStorage uses its default path, so
@@ -141,6 +144,18 @@ namespace guillaume
 		 * @throws std::runtime_error When the manager holds no scene.
 		 */
 		void enterActiveScene(void);
+
+		/**
+		 * @brief Lay the active scene's roots out again when a bound
+		 * changed since the scene was entered.
+		 *
+		 * Forwards to Scene::reflowRootEntitiesInFrontOfView: the placement
+		 * view stays the one captured by enterActiveScene(), so a view
+		 * change alone does not move the roots. Application calls it once
+		 * per frame before the phases run.
+		 * @throws std::runtime_error When the manager holds no scene.
+		 */
+		void reflowActiveSceneRoots(void);
 
 		/**
 		 * @brief Carry out the switch requested by the active scene with

@@ -155,22 +155,44 @@ namespace guillaume
 
 	void Scene::placeEntitiesInFrontOfView(const utility::graphic::ViewF &view)
 	{
-		constexpr float distance = 300.0f;
-		constexpr float gap		 = 50.0f;
+		_placementView = view;
+		layoutRootsInFrontOfView();
+	}
 
-		const auto centerRay = view.centerRay();
-		const auto origin	 = centerRay.origin();
-		const auto forward	 = centerRay.direction();
-		const auto right	 = view.getRight();
-		const auto up		 = view.getUp();
+	void Scene::reflowRootEntitiesInFrontOfView(void)
+	{
+		if (!_placementView.has_value()) {
+			return;
+		}
 
-		const auto anchor		   = origin + forward * distance;
+		const auto placeableEntities = collectPlaceableRoots();
+
+		bool widthsChanged =
+			placeableEntities.size() != _placedRootWidths.size();
+
+		for (std::size_t index = 0;
+			 !widthsChanged && index < placeableEntities.size(); ++index) {
+			const auto id = placeableEntities[index]->getIdentifier();
+			const auto &bound =
+				_componentRegistry.getComponent<components::Bound>(id);
+
+			widthsChanged = id != _placedRootWidths[index].first
+				|| bound.getWidth() != _placedRootWidths[index].second;
+		}
+
+		if (!widthsChanged) {
+			return;
+		}
+
+		layoutRootsInFrontOfView();
+	}
+
+	std::vector<const ecs::Entity *> Scene::collectPlaceableRoots(void)
+	{
+		std::vector<const ecs::Entity *> placeableEntities;
 		const auto &directEntities = accessDirectEntities();
 
-		std::vector<const ecs::Entity *> placeableEntities;
 		placeableEntities.reserve(directEntities.size());
-
-		float totalSpread = 0.0f;
 
 		for (const auto &entity: directEntities) {
 			const auto id = entity->getIdentifier();
@@ -191,15 +213,47 @@ namespace guillaume
 			}
 
 			placeableEntities.push_back(entity.get());
+		}
+
+		return placeableEntities;
+	}
+
+	void Scene::layoutRootsInFrontOfView(void)
+	{
+		if (!_placementView.has_value()) {
+			return;
+		}
+
+		constexpr float distance = 300.0f;
+		constexpr float gap		 = 50.0f;
+
+		const auto &view = *_placementView;
+
+		const auto centerRay = view.centerRay();
+		const auto origin	 = centerRay.origin();
+		const auto forward	 = centerRay.direction();
+		const auto right	 = view.getRight();
+		const auto up		 = view.getUp();
+
+		const auto anchor			 = origin + forward * distance;
+		const auto placeableEntities = collectPlaceableRoots();
+
+		_placedRootWidths.clear();
+		_placedRootWidths.reserve(placeableEntities.size());
+
+		if (placeableEntities.empty()) {
+			return;
+		}
+
+		float totalSpread = 0.0f;
+
+		for (const auto *entity: placeableEntities) {
+			const auto id = entity->getIdentifier();
 
 			const auto &bound =
 				_componentRegistry.getComponent<components::Bound>(id);
 
 			totalSpread += bound.getWidth();
-		}
-
-		if (placeableEntities.empty()) {
-			return;
 		}
 
 		totalSpread += static_cast<float>(placeableEntities.size() - 1) * gap;
@@ -213,6 +267,8 @@ namespace guillaume
 				_componentRegistry.getComponent<components::Bound>(id);
 
 			const float width = bound.getWidth();
+
+			_placedRootWidths.emplace_back(id, width);
 
 			// Renderers treat the transform position as the top-left corner,
 			// so lay the group out from `cursor` (its left edge) directly
