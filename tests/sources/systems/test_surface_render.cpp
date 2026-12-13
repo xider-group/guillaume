@@ -206,7 +206,9 @@ namespace guillaume::systems::tests
 				utility::graphic::OrientationF()),
 			100.0f, 50.0f);
 
+		_clipSystem->prepare();
 		_clipSystem->update(entity);
+		_clipSystem->cleanup();
 
 		const auto &rect =
 			_componentRegistry.getComponent<components::Clip>(entity).getRect();
@@ -230,7 +232,9 @@ namespace guillaume::systems::tests
 		_componentRegistry.getComponent<components::Clip>(entity).setMargin(
 			5.0f);
 
+		_clipSystem->prepare();
 		_clipSystem->update(entity);
+		_clipSystem->cleanup();
 
 		const auto &rect =
 			_componentRegistry.getComponent<components::Clip>(entity).getRect();
@@ -252,7 +256,9 @@ namespace guillaume::systems::tests
 		_componentRegistry.getComponent<components::Clip>(entity).setEnabled(
 			false);
 
+		_clipSystem->prepare();
 		_clipSystem->update(entity);
+		_clipSystem->cleanup();
 
 		const auto &rect =
 			_componentRegistry.getComponent<components::Clip>(entity).getRect();
@@ -266,10 +272,14 @@ namespace guillaume::systems::tests
 	{
 		const auto entity = createEntity<components::Clip>();
 
+		_clipSystem->prepare();
 		_clipSystem->update(entity);
+		_clipSystem->cleanup();
 		_componentRegistry.getComponent<components::Clip>(entity).setEnabled(
 			false);
+		_clipSystem->prepare();
 		_clipSystem->update(entity);
+		_clipSystem->cleanup();
 
 		const auto &rect =
 			_componentRegistry.getComponent<components::Clip>(entity).getRect();

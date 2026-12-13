@@ -34,16 +34,16 @@ namespace guillaume::components
 	 * The application or a widget sets the margin and the enabled flag.
 	 * systems::Clip (Layout phase) reads them with the entity's Transform
 	 * and Bound, computes the rectangle (the bound shrunk by the margin on
-	 * every side), stores it with setRect() and gives it to the engine as
-	 * the scissor rectangle.
+	 * every side), stores it with setRect() and folds it into the frame's
+	 * scissor rectangle, the intersection of the enabled clips.
 	 *
 	 * @code
 	 * registry.addComponent<components::Clip>(id).setMargin(8.0f);
 	 * @endcode
 	 *
 	 * @note The rectangle is overwritten every frame while the clip is
-	 * enabled; while it is disabled the system skips the entity and the
-	 * rectangle keeps its last value.
+	 * enabled; while it is disabled the system resets it to zeros and
+	 * leaves it out of the frame scissor.
 	 * @note The rectangle is built from the X and Y of the position only:
 	 * the orientation of the entity is ignored.
 	 *

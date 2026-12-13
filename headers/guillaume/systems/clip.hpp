@@ -36,8 +36,8 @@
 namespace guillaume::systems
 {
 	/**
-	 * @brief Turns the bound of an entity into the rectangle the engine
-	 * clips drawing to.
+	 * @brief Resolves the clip rectangle of each clipped entity and sets the
+	 * frame's engine scissor to the intersection of the enabled ones.
 	 *
 	 * Runs in the Layout phase on entities with Transform, Bound and Clip.
 	 * - Reads: components::Transform (top-left corner), components::Bound
@@ -46,21 +46,32 @@ namespace guillaume::systems
 	 *   (components::Clip::setRect), and the engine scissor through
 	 *   utility::Engine::setScissor.
 	 *
-	 * The scissor is cleared once per frame in prepare(), then set by each
-	 * enabled clip entity. The render systems that run later in the frame
-	 * draw with whatever scissor is left.
+	 * A pass is three steps:
+	 * 1. prepare() clears the engine scissor and forgets the rectangle
+	 *    accumulated by the previous pass;
+	 * 2. update() resolves one entity, stores its rectangle and folds it
+	 *    into the pass rectangle;
+	 * 3. cleanup() sets the engine scissor to the pass rectangle, or clears
+	 *    it when no clip is enabled.
+	 *
+	 * The render systems that run later in the frame draw with that scissor.
 	 *
 	 * Things to know:
-	 * - The engine has one scissor. With several enabled clip entities the
-	 *   last one visited wins, and it applies to everything drawn, not only
-	 *   to the descendants of that entity.
+	 * - The engine has one scissor for the whole frame, not one per object.
+	 *   The pass rectangle is the intersection of the enabled clips, which
+	 *   is exact for nested clips and approximate for siblings that do not
+	 *   nest: the area covered by only one of them is clipped away. Drawing
+	 *   each object with its own scissor would need an engine change.
+	 * - The intersection is order-independent, so the scissor no longer
+	 *   depends on the order the traveler visits the entities in, and the
+	 *   last entity no longer wins.
 	 * - The rectangle is axis-aligned: it is built from the X and Y of the
 	 *   position and ignores the orientation.
 	 * - This system is registered after systems::Layout and the widget
 	 *   systems of the Layout phase, so it reads the Transform and Bound
 	 *   they resolved in the same frame.
-	 * - A disabled clip sets no scissor and its rectangle is reset to
-	 *   zeros.
+	 * - A disabled clip contributes nothing to the pass rectangle and its
+	 *   own rectangle is reset to zeros.
 	 *
 	 * @see components::Clip
 	 */
@@ -69,7 +80,9 @@ namespace guillaume::systems
 								 components::Clip>
 	{
 		private:
-		utility::Engine &_engine;	 ///< Engine whose scissor is set
+		utility::Engine &_engine;		   ///< Engine whose scissor is set
+		bool _hasEnabledClip { false };	   ///< A rectangle was accumulated
+		components::Clip::Rect _frameRect {};	 ///< Intersection so far
 
 		public:
 		/**
@@ -85,15 +98,24 @@ namespace guillaume::systems
 		~Clip(void) override = default;
 
 		/**
-		 * @brief Clear the engine scissor. Called once per frame before the
+		 * @brief Clear the engine scissor and forget the rectangle
+		 * accumulated by the previous pass. Called once per frame before the
 		 * entities are visited, so a frame without any enabled clip draws
 		 * unclipped.
 		 */
 		void prepare(void) override;
 
 		/**
+		 * @brief Set the engine scissor to the intersection of the
+		 * rectangles accumulated by update(), or clear it when no clip was
+		 * enabled. Called once per frame after the entities are visited.
+		 */
+		void cleanup(void) override;
+
+		/**
 		 * @brief Resolve the clip rectangle of one entity, store it in its
-		 * components::Clip and make it the engine scissor.
+		 * components::Clip and fold it into the pass rectangle that
+		 * cleanup() gives to the engine.
 		 * @param entityIdentifier The entity to resolve. It is skipped when
 		 * its clip is disabled, and skipped with a log message when one of
 		 * the three components is missing.

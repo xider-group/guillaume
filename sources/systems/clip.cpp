@@ -22,8 +22,37 @@
 
 #include "guillaume/systems/clip.hpp"
 
+#include <algorithm>
+
 namespace guillaume::systems
 {
+	namespace
+	{
+		/**
+		 * @brief Intersect two clip rectangles.
+		 *
+		 * Intersection is commutative: folding every clip of a pass into the
+		 * same rectangle gives the same result in any order.
+		 * @param left First rectangle.
+		 * @param right Second rectangle.
+		 * @return The common area. Its width or height is zero when the
+		 * rectangles do not overlap.
+		 */
+		components::Clip::Rect intersect(const components::Clip::Rect &left,
+										 const components::Clip::Rect &right)
+		{
+			const float x = std::max(left.x, right.x);
+			const float y = std::max(left.y, right.y);
+			const float endX =
+				std::min(left.x + left.width, right.x + right.width);
+			const float endY =
+				std::min(left.y + left.height, right.y + right.height);
+
+			return components::Clip::Rect { x, y, std::max(0.0f, endX - x),
+											std::max(0.0f, endY - y) };
+		}
+	}	 // namespace
+
 	Clip::Clip(utility::Engine &engine)
 		: ecs::SystemFiller<components::Transform, components::Bound,
 							components::Clip>(ecs::Phase::Layout)
@@ -33,7 +62,20 @@ namespace guillaume::systems
 
 	void Clip::prepare(void)
 	{
+		_hasEnabledClip = false;
+		_frameRect		= components::Clip::Rect {};
 		_engine.clearScissor();
+	}
+
+	void Clip::cleanup(void)
+	{
+		if (!_hasEnabledClip) {
+			_engine.clearScissor();
+			return;
+		}
+
+		_engine.setScissor(utility::graphic::ScissorRect {
+			_frameRect.x, _frameRect.y, _frameRect.width, _frameRect.height });
 	}
 
 	components::Clip::Rect
@@ -73,8 +115,12 @@ namespace guillaume::systems
 									  clip.getMargin());
 		clip.setRect(rect);
 
-		_engine.setScissor(utility::graphic::ScissorRect {
-			rect.x, rect.y, rect.width, rect.height });
+		if (!_hasEnabledClip) {
+			_frameRect		= rect;
+			_hasEnabledClip = true;
+		} else {
+			_frameRect = intersect(_frameRect, rect);
+		}
 	}
 
 }	 // namespace guillaume::systems

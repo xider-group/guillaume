@@ -64,6 +64,7 @@ set(TEST_SOURCES
     sources/systems/test_card.cpp
     sources/systems/test_checkbox.cpp
     sources/systems/test_chip.cpp
+    sources/systems/test_clip.cpp
     sources/systems/test_focus.cpp
     sources/systems/test_backdrop.cpp
     sources/systems/test_divider.cpp
