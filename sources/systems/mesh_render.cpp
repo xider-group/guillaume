@@ -26,11 +26,52 @@
 
 #include "guillaume/systems/mesh_render.hpp"
 
+#include "guillaume/components/hierarchy.hpp"
 #include "guillaume/systems/shape_mesh.hpp"
 #include "guillaume/mesh_renderable.hpp"
 
 namespace guillaume::systems
 {
+	namespace
+	{
+		/**
+		 * @brief Get the orientation of the surface an entity is laid out
+		 * on.
+		 *
+		 * The depth offset of a model follows the normal of the surface it
+		 * sits on, not the model's own rotation: turning the model around
+		 * must not move it behind that surface. A child sits on the plane
+		 * of its parent, named in its components::Hierarchy, as
+		 * systems::Layout reads it. An entity without a parent Transform
+		 * has no surface of its own and keeps its own orientation, so it
+		 * behaves as before.
+		 * @param registry The registry holding the components.
+		 * @param identifier The entity whose surface is wanted.
+		 * @param orientation The entity's own orientation, the fallback.
+		 * @return The orientation of the parent, or @p orientation when
+		 * there is no parent Transform.
+		 */
+		utility::graphic::OrientationF layoutSurfaceOrientationOf(
+			const ecs::ComponentRegistry &registry,
+			const ecs::Entity::Identifier &identifier,
+			const utility::graphic::OrientationF &orientation)
+		{
+			if (!registry.hasComponent<components::Hierarchy>(identifier)) {
+				return orientation;
+			}
+			const auto parent =
+				registry.getComponent<components::Hierarchy>(identifier)
+					.getParentIdentifier();
+			if (parent == ecs::Entity::InvalidIdentifier
+				|| !registry.hasComponent<components::Transform>(parent)) {
+				return orientation;
+			}
+			return registry.getComponent<components::Transform>(parent)
+				.getPose()
+				.getOrientation();
+		}
+	}	 // namespace
+
 	MeshRender::MeshRender(
 		std::shared_ptr<utility::RessourceProvider> ressourceProvider,
 		utility::Engine &engine)
@@ -124,10 +165,14 @@ namespace guillaume::systems
 		const auto &bound = getComponent<components::Bound>(entityIdentifier);
 		// The model has depth: move its centre toward the viewer by half its
 		// depth, so it sits in front of the surface it is laid out on
-		// instead of half inside it.
+		// instead of half inside it. The direction is the normal of that
+		// surface, not the model's own rotated forward, so rotating the
+		// model never sends it behind the surface.
 		const float halfDepth = (localMax[2] - localMin[2]) * scale / 2.0f;
+		const auto surfaceOrientation = layoutSurfaceOrientationOf(
+			getComponentRegistry(), entityIdentifier, pose.getOrientation());
 		const auto towardViewer =
-			-pose.getOrientation().getForward() * (halfDepth + 1.0f);
+			-surfaceOrientation.getForward() * (halfDepth + 1.0f);
 		const utility::graphic::PositionF center =
 			shape::pointInPlane(pose, bound.getWidth() / 2.0f,
 								-bound.getHeight() / 2.0f)
