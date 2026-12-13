@@ -22,6 +22,8 @@
 
 #pragma once
 
+#include <map>
+#include <memory>
 #include <string>
 
 #include <utility/ressource_provider.hpp>
@@ -51,7 +53,8 @@ namespace guillaume::systems
 	 * uploaded only when a component of the entity changed since the last
 	 * frame; an unchanged entity keeps its object without a new upload.
 	 * - components::Transform gives the pose the icon is drawn at.
-	 * - components::Glyph gives the icon name and the font size.
+	 * - components::Glyph gives the icon name, the font size and the style
+	 *   (the Material Symbols family).
 	 * - components::Color gives the icon color.
 	 * - components::Bound is required but not read here: it is filled by
 	 *   systems::MeasureGlyph for the layout.
@@ -59,11 +62,22 @@ namespace guillaume::systems
 	 * Things to know:
 	 * - A name that is not in the code point table, or a missing table, is
 	 *   drawn as the character `?`.
-	 * - When the icon font cannot be loaded nothing is drawn.
-	 * - The style of the Glyph is not used: every icon is drawn with the
-	 *   outlined font file.
+	 * - The style of the Glyph chooses the Material Symbols family:
+	 *   Outlined (the default), Rounded or Sharp. The system loads the font
+	 *   and the code point table of a style the first time the style is
+	 *   drawn, from `fonts/Material_Symbols_<Family>/`, and keeps them for
+	 *   the following frames.
+	 * - When the font of a style cannot be loaded, icons of that style are
+	 *   not drawn; the other styles keep working.
+	 * - The library bundles only Roboto, so an application provides the
+	 *   three Material Symbols directories, as the evan example does. Each
+	 *   one contains the variable font
+	 *   `MaterialSymbols<Family>-VariableFont_FILL,GRAD,opsz,wght.ttf` and
+	 *   the `MaterialSymbols<Family>[FILL,GRAD,opsz,wght].codepoints`
+	 *   table; see guillaume::systems::glyph::assetPaths().
 	 *
 	 * @see components::Glyph, systems::MeasureGlyph
+	 * @see guillaume::systems::glyph::assetPaths
 	 * @see RenderHandleMap
 	 */
 	class GlyphRender:
@@ -72,26 +86,36 @@ namespace guillaume::systems
 								 components::Glyph, components::Color>
 	{
 		private:
+		/**
+		 * @brief Loaded assets of one Material Symbols style.
+		 */
+		struct StyleAssets {
+			std::string fontPath;		   ///< Path of the variable font file
+			std::string codePointsPath;	   ///< Path of the name to code point
+										   ///< table
+			std::shared_ptr<utility::graphic::CodePoints>
+				codePoints;	   ///< Table of the style, or nullptr when the
+							   ///< file could not be loaded
+			bool attempted { false };	 ///< Whether loading was already tried
+			bool hasFont { false };		 ///< Whether the font of the style
+										 ///< could be loaded
+		};
+
 		std::shared_ptr<utility::RessourceProvider>
-			_ressourceProvider;		 ///< Provider the icon font and the code
-									 ///< point table are loaded from
+			_ressourceProvider;		 ///< Provider the icon fonts and the code
+									 ///< point tables are loaded from
 		utility::Engine &_engine;	 ///< Engine the icons are uploaded to
-		std::string _defaultFontPath;	 ///< Path of the icon font file
-		std::string _glyphCodePath;	   ///< Path of the file mapping icon names
-									   ///< to code points
-		std::shared_ptr<utility::graphic::CodePoints>
-			_codePoints;	///< Icon name to code point table, or nullptr
-							///< when the file could not be loaded
-		bool _hasFont { false };	///< Whether the icon font could be loaded
+		std::map<components::Glyph::Style, StyleAssets>
+			_styles;	///< Font, table and load state of every style
 
 		public:
 		/**
-		 * @brief Create the system in the Render phase and load the icon
-		 * font and its code point table.
+		 * @brief Create the system in the Render phase.
 		 *
-		 * A missing font or table is logged and does not throw.
-		 * @param ressourceProvider Provider used to load the font and the
-		 * table. Must not be null.
+		 * The assets of a style are loaded on the first icon drawn with it,
+		 * not here. A missing font or table is logged and does not throw.
+		 * @param ressourceProvider Provider used to load the fonts and the
+		 * tables. Must not be null.
 		 * @param engine The engine the icons are uploaded to. It must
 		 * outlive the system.
 		 */

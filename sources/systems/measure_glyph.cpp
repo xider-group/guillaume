@@ -25,6 +25,8 @@
 
 #include "guillaume/systems/measure_glyph.hpp"
 
+#include "guillaume/systems/glyph_style.hpp"
+
 namespace guillaume::systems
 {
 
@@ -36,27 +38,7 @@ namespace guillaume::systems
 			  ecs::Phase::Measure)
 		, _ressourceProvider(ressourceProvider)
 		, _engine(engine)
-		, _defaultFontPath(
-			  "fonts/Material_Symbols_Outlined/"
-			  "MaterialSymbolsOutlined-VariableFont_FILL,GRAD,opsz,wght.ttf")
-		, _glyphCodePath(
-			  "fonts/Material_Symbols_Outlined/"
-			  "MaterialSymbolsOutlined[FILL,GRAD,opsz,wght].codepoints")
 	{
-		_codePoints = _ressourceProvider->loadCodePoints(_glyphCodePath);
-		if (_codePoints) {
-			getLogger().info() << "Loaded code points from " + _glyphCodePath;
-		} else {
-			getLogger().error()
-				<< "Failed to load glyph code asset: " << _glyphCodePath;
-		}
-
-		_hasFont = _ressourceProvider->loadFont(_defaultFontPath) != nullptr;
-		if (!_hasFont) {
-			getLogger().error()
-				<< "Failed to load glyph font: " << _defaultFontPath
-				<< ". Icons will not be measured.";
-		}
 	}
 
 	MeasureGlyph::~MeasureGlyph(void)
@@ -82,12 +64,6 @@ namespace guillaume::systems
 			return;
 		}
 
-		// Without the icon font the glyph cannot be measured; building the
-		// text would dereference the missing font.
-		if (!_hasFont) {
-			return;
-		}
-
 		const auto &glyphComponent =
 			getComponent<components::Glyph>(entityIdentifier);
 		auto &boundComponent =
@@ -96,6 +72,44 @@ namespace guillaume::systems
 			getComponent<components::Transform>(entityIdentifier);
 		auto &colorComponent =
 			getComponent<components::Color>(entityIdentifier);
+
+		// Load the assets of the style the first time an icon uses it, then
+		// keep them for the following frames.
+		auto &styleAssets = _styles[glyphComponent.getStyle()];
+
+		if (!styleAssets.attempted) {
+			const auto paths = glyph::assetPaths(glyphComponent.getStyle());
+
+			styleAssets.fontPath	   = paths.fontPath;
+			styleAssets.codePointsPath = paths.codePointsPath;
+			styleAssets.codePoints =
+				_ressourceProvider->loadCodePoints(styleAssets.codePointsPath);
+
+			if (styleAssets.codePoints) {
+				getLogger().info()
+					<< "Loaded code points from " + styleAssets.codePointsPath;
+			} else {
+				getLogger().error() << "Failed to load glyph code asset: "
+									<< styleAssets.codePointsPath;
+			}
+
+			styleAssets.hasFont =
+				_ressourceProvider->loadFont(styleAssets.fontPath) != nullptr;
+			if (!styleAssets.hasFont) {
+				getLogger().error()
+					<< "Failed to load glyph font: " << styleAssets.fontPath
+					<< ". Icons of this style will not be "
+					   "measured.";
+			}
+
+			styleAssets.attempted = true;
+		}
+
+		// Without the icon font the glyph cannot be measured; building the
+		// text would dereference the missing font.
+		if (!styleAssets.hasFont) {
+			return;
+		}
 
 		MeasureGlyphCacheKey cacheKey { glyphComponent.getName(),
 										glyphComponent.getFontSize(),
@@ -116,8 +130,9 @@ namespace guillaume::systems
 			return;
 		}
 
-		uint32_t glyphCode =
-			_codePoints ? _codePoints->getCode(cacheKey.glyphName) : 0;
+		uint32_t glyphCode = styleAssets.codePoints
+			? styleAssets.codePoints->getCode(cacheKey.glyphName)
+			: 0;
 		if (glyphCode == 0) {
 			glyphCode = '?';
 		}
@@ -126,7 +141,7 @@ namespace guillaume::systems
 			_ressourceProvider, transformComponent.getPose(),
 			colorComponent.getColor(),
 			utility::graphic::CodePoints::toUtf8(glyphCode), cacheKey.fontSize,
-			_defaultFontPath);
+			styleAssets.fontPath);
 		text.setColor(utility::graphic::Color32Bit());
 
 		auto textSize = _engine.measureText(text);

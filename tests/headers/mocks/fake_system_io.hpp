@@ -27,6 +27,7 @@
 #include <memory>
 #include <sstream>
 #include <string>
+#include <vector>
 
 #include <utility/system_io/default_system_io.hpp>
 #include <utility/system_io/file.hpp>
@@ -45,6 +46,8 @@ namespace guillaume::tests
 	{
 		public:
 		std::map<std::string, std::string> files;	 ///< In-memory files
+		std::vector<std::string>
+			requestedPaths;	   ///< Paths asked for through add(), in order
 
 		/**
 		 * @brief Register a virtual path backed by a file on disk.
@@ -67,6 +70,7 @@ namespace guillaume::tests
 		 */
 		std::shared_ptr<utility::File> add(const std::string &path) override
 		{
+			requestedPaths.push_back(path);
 			const auto file = files.find(path);
 			if (file != files.end()) {
 				return std::make_shared<utility::File>(path, file->second);

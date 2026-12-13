@@ -67,8 +67,13 @@ namespace guillaume::entities
 	 *   an icon with its font size.
 	 * - A name missing from the code point table of the font is drawn as
 	 *   `?`.
-	 * - The style is stored in components::Glyph, but both systems load the
-	 *   Material Symbols Outlined font whatever its value.
+	 * - The style selects the Material Symbols family: Outlined (the
+	 *   default), Rounded or Sharp. The application provides the three
+	 *   directories under its resource root, because the library bundles
+	 *   only Roboto: `fonts/Material_Symbols_Outlined/`,
+	 *   `fonts/Material_Symbols_Rounded/` and
+	 *   `fonts/Material_Symbols_Sharp/`. See
+	 *   guillaume::systems::glyph::assetPaths for the file names.
 	 * - An icon is decorative for assistive technologies until
 	 *   setAccessibilityLabel() gives it a label.
 	 *
