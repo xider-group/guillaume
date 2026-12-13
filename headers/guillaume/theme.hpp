@@ -116,7 +116,8 @@ namespace guillaume
 	 * standard, medium and high contrast.
 	 *
 	 * setActiveScheme() chooses which one the widgets read; it starts as
-	 * `Light`.
+	 * `Light`. Each Application keeps its own choice, see
+	 * Application::setSchemeRole().
 	 * @note The enumeration is scoped: write `ThemeSchemeRole::Dark`, and
 	 * `static_cast<std::size_t>(role)` to use a scheme as a number.
 	 */
@@ -515,7 +516,7 @@ namespace guillaume
 	 *
 	 * Overriding tokens: copy the active theme, change the copy, activate
 	 * it. Do it before the Application is created, so the scenes are built
-	 * with the new values.
+	 * with the new values, or change the application's own copy afterwards.
 	 * @code
 	 * guillaume::Theme theme = guillaume::getActiveTheme();
 	 *
@@ -526,6 +527,9 @@ namespace guillaume
 	 *
 	 * guillaume::setActiveTheme(theme);
 	 * guillaume::setActiveScheme(guillaume::ThemeSchemeRole::Dark);
+	 *
+	 * guillaume::Application<HomeScene> app(resources, std::move(engine));
+	 * app.getTheme().getShapes().setRoundness(1.0f);	// this app only
 	 * @endcode
 	 *
 	 * A default-constructed Theme has the Material Design 3 baseline type
@@ -535,6 +539,7 @@ namespace guillaume
 	 *
 	 * @see getActiveTheme
 	 * @see setActiveTheme
+	 * @see Application::getTheme
 	 * @see theme::Typescale
 	 */
 	class Theme
@@ -742,8 +747,15 @@ namespace guillaume
 	/**
 	 * @brief Get the theme every widget and system reads its tokens from.
 	 *
-	 * There is one active theme for the whole program. Until
-	 * setActiveTheme() is called it has the content of defaultTheme.
+	 * The theme belongs to the application: inside Application::routine()
+	 * this is the theme of the running application (Application::getTheme()),
+	 * and ScopedActiveTheme makes it so for the duration of the frame.
+	 * Outside a frame it is the process-wide fallback, which starts as a
+	 * copy of defaultTheme, which setActiveTheme() replaces, and which a
+	 * new application copies when it is constructed.
+	 *
+	 * Standalone widgets built outside a frame therefore read the fallback
+	 * theme: set it with setActiveTheme() before building them.
 	 * @return The active theme, read-only. The reference stays valid;
 	 * setActiveTheme() changes the object it designates.
 	 */
@@ -755,10 +767,15 @@ namespace guillaume
 	 * This is how tokens are overridden: copy getActiveTheme(), modify the
 	 * copy, pass it here (see the example in Theme).
 	 *
-	 * Call it before building a scene: widgets resolve their tokens when
-	 * they are built or restyled, so a widget that already exists keeps
-	 * the values it resolved until it is next restyled. Nothing is marked
-	 * changed by this call.
+	 * Outside a frame this replaces the process-wide fallback, so it must
+	 * be called before constructing an application, building a scene or
+	 * building standalone widgets: they copy or resolve the theme when
+	 * they are built. Inside a frame it replaces the theme of the running
+	 * application, like Application::setTheme().
+	 *
+	 * Widgets resolve their tokens when they are built or restyled, so a
+	 * widget that already exists keeps the values it resolved until it is
+	 * next restyled. Nothing is marked changed by this call.
 	 * @param theme The theme to copy and activate. Later changes to
 	 * `theme` have no effect on the active one.
 	 */
@@ -767,9 +784,23 @@ namespace guillaume
 	/**
 	 * @brief Get the color scheme in use: the scheme of the active theme
 	 * selected by setActiveScheme().
+	 *
+	 * Inside Application::routine() this is the scheme of the running
+	 * application; outside a frame it is the process-wide selection, which
+	 * a new application copies at construction.
 	 * @return The active scheme, read-only.
 	 */
 	const Scheme &getActiveScheme(void);
+
+	/**
+	 * @brief Get which of the six schemes of the active theme is in use.
+	 *
+	 * Outside a frame this is the process-wide selection; inside a frame
+	 * it is the selection of the running application. A new application
+	 * starts from the selection active at construction time.
+	 * @return The role of the scheme selected by setActiveScheme().
+	 */
+	ThemeSchemeRole getActiveSchemeRole(void);
 
 	/**
 	 * @brief Get the color the active scheme gives to a role.
@@ -787,8 +818,11 @@ namespace guillaume
 	 * @brief Choose which of the six schemes of the active theme is in use,
 	 * for instance to switch between light and dark.
 	 *
-	 * The choice is program-wide, starts as `Light`, and is kept when the
-	 * active theme is replaced. As with setActiveTheme(), widgets that
+	 * The choice starts as `Light` and is kept when the active theme is
+	 * replaced. Outside a frame it is the process-wide selection, which a
+	 * new application copies at construction; inside a frame it is the
+	 * selection of the running application, like
+	 * Application::setSchemeRole(). As with setActiveTheme(), widgets that
 	 * already exist keep their colors until they are restyled.
 	 * @param role The scheme to use.
 	 * @throws std::out_of_range When @p role is `ThemeSchemeRole::Count` or
@@ -873,5 +907,44 @@ namespace guillaume
 	 * `theme::MotionDuration::Count`.
 	 */
 	float getMotionDuration(theme::MotionDuration duration);
+
+	/**
+	 * @brief Make a theme, and a scheme of it, the active ones on the
+	 * current thread until the guard is destroyed.
+	 *
+	 * Application constructs one for the duration of routine(), pointing
+	 * at its own theme and scheme selection: the free accessors then
+	 * resolve that application's tokens, and the previous active theme is
+	 * restored when the frame ends, including when a system throws.
+	 *
+	 * Guards nest: the innermost one wins and destroying it restores the
+	 * outer one. The guard is not copyable. The theme and the scheme
+	 * selection must outlive the guard.
+	 *
+	 * The active view is per thread. The process-wide fallback that the
+	 * free accessors use outside a frame is shared by every thread: set
+	 * it before starting threads that run applications.
+	 *
+	 * @see Application::getTheme
+	 * @see Application::getSchemeRole
+	 */
+	class ScopedActiveTheme
+	{
+		public:
+		/**
+		 * @brief Activate a theme and a scheme selection on this thread.
+		 * @param theme The theme the free accessors resolve.
+		 * @param schemeRole Which of its six schemes is in use.
+		 */
+		ScopedActiveTheme(Theme &theme, ThemeSchemeRole &schemeRole);
+
+		/**
+		 * @brief Restore the theme and scheme that were active before.
+		 */
+		~ScopedActiveTheme(void);
+
+		ScopedActiveTheme(const ScopedActiveTheme &)			= delete;
+		ScopedActiveTheme &operator=(const ScopedActiveTheme &) = delete;
+	};
 
 }	 // namespace guillaume

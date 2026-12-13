@@ -69,6 +69,8 @@ namespace guillaume
 		, _systemRegistry()
 		, _systemPhases()
 		, _ressourceProvider(std::move(ressourceProvider))
+		, _theme(getActiveTheme())
+		, _schemeRole(getActiveSchemeRole())
 	{
 		systems::registerCoreSystems(_systemRegistry, _eventBus, *_engine,
 									 _ressourceProvider);
@@ -90,8 +92,54 @@ namespace guillaume
 
 	template<InheritFromScene DefaultSceneType, InheritFromScene... SceneTypes>
 		requires AllDistinct<DefaultSceneType, SceneTypes...>
+	const Theme &
+		Application<DefaultSceneType, SceneTypes...>::getTheme(void) const
+	{
+		return _theme;
+	}
+
+	template<InheritFromScene DefaultSceneType, InheritFromScene... SceneTypes>
+		requires AllDistinct<DefaultSceneType, SceneTypes...>
+	Theme &Application<DefaultSceneType, SceneTypes...>::getTheme(void)
+	{
+		return _theme;
+	}
+
+	template<InheritFromScene DefaultSceneType, InheritFromScene... SceneTypes>
+		requires AllDistinct<DefaultSceneType, SceneTypes...>
+	void Application<DefaultSceneType, SceneTypes...>::setTheme(
+		const Theme &theme)
+	{
+		_theme = theme;
+	}
+
+	template<InheritFromScene DefaultSceneType, InheritFromScene... SceneTypes>
+		requires AllDistinct<DefaultSceneType, SceneTypes...>
+	ThemeSchemeRole
+		Application<DefaultSceneType, SceneTypes...>::getSchemeRole(void) const
+	{
+		return _schemeRole;
+	}
+
+	template<InheritFromScene DefaultSceneType, InheritFromScene... SceneTypes>
+		requires AllDistinct<DefaultSceneType, SceneTypes...>
+	void Application<DefaultSceneType, SceneTypes...>::setSchemeRole(
+		ThemeSchemeRole role)
+	{
+		_theme.getScheme(role);	   // throws for a value that is not a scheme
+		_schemeRole = role;
+	}
+
+	template<InheritFromScene DefaultSceneType, InheritFromScene... SceneTypes>
+		requires AllDistinct<DefaultSceneType, SceneTypes...>
 	void Application<DefaultSceneType, SceneTypes...>::routine(void)
 	{
+		// Everything the frame does, from the systems to a scene entered
+		// by a transition, resolves this application's theme. The guard
+		// restores the theme that was active before, even when a system
+		// throws, so two applications never share a theme.
+		const ScopedActiveTheme activeTheme(_theme, _schemeRole);
+
 		// The roots are placed once per scene entry (see
 		// SceneManager::enterActiveScene), with the view captured then. From
 		// then on only a bound change re-runs the placement: the view is

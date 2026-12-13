@@ -39,6 +39,10 @@ namespace guillaume::tests
 		}
 		void TearDown(void) override
 		{
+			// The fallback theme and scheme are process-wide: leave them at
+			// their defaults for the tests that follow.
+			setActiveTheme(defaultTheme);
+			setActiveScheme(ThemeSchemeRole::Light);
 		}
 	};
 

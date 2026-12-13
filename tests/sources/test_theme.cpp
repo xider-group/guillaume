@@ -437,4 +437,65 @@ namespace guillaume::tests
 						defaultRadius);
 	}
 
+	TEST_F(TestTheme, ScopedActiveThemeNests)
+	{
+		const float previousRadius = getShapeRadius(theme::ShapeRole::Medium);
+		const ThemeSchemeRole previousRole = getActiveSchemeRole();
+
+		Theme outer = defaultTheme;
+		outer.getShapes().setRoundness(8.0f);
+		ThemeSchemeRole outerScheme = ThemeSchemeRole::Dark;
+
+		Theme inner = defaultTheme;
+		inner.getShapes().setRoundness(16.0f);
+		ThemeSchemeRole innerScheme = ThemeSchemeRole::Light;
+
+		{
+			ScopedActiveTheme outerScope(outer, outerScheme);
+			EXPECT_EQ(&getActiveTheme(), &outer);
+			EXPECT_EQ(getActiveSchemeRole(), ThemeSchemeRole::Dark);
+
+			{
+				ScopedActiveTheme innerScope(inner, innerScheme);
+				EXPECT_EQ(&getActiveTheme(), &inner);
+				EXPECT_EQ(getActiveSchemeRole(), ThemeSchemeRole::Light);
+			}
+
+			// The inner guard restored the outer view.
+			EXPECT_EQ(&getActiveTheme(), &outer);
+			EXPECT_EQ(getActiveSchemeRole(), ThemeSchemeRole::Dark);
+		}
+
+		// The outer guard restored the process-wide fallback.
+		EXPECT_FLOAT_EQ(getShapeRadius(theme::ShapeRole::Medium),
+						previousRadius);
+		EXPECT_EQ(getActiveSchemeRole(), previousRole);
+	}
+
+	TEST_F(TestTheme, ScopedActiveThemeRestoresOnException)
+	{
+		const float previousRadius = getShapeRadius(theme::ShapeRole::Medium);
+		const ThemeSchemeRole previousRole = getActiveSchemeRole();
+
+		Theme custom = defaultTheme;
+		custom.getShapes().setRoundness(8.0f);
+		ThemeSchemeRole scheme = ThemeSchemeRole::Dark;
+
+		bool threw = false;
+		try {
+			ScopedActiveTheme scope(custom, scheme);
+			EXPECT_EQ(&getActiveTheme(), &custom);
+			EXPECT_EQ(getActiveSchemeRole(), ThemeSchemeRole::Dark);
+			EXPECT_FLOAT_EQ(getShapeRadius(theme::ShapeRole::Medium), 24.0f);
+			throw std::runtime_error("frame failed");
+		} catch (const std::runtime_error &) {
+			threw = true;
+		}
+
+		EXPECT_TRUE(threw);
+		EXPECT_FLOAT_EQ(getShapeRadius(theme::ShapeRole::Medium),
+						previousRadius);
+		EXPECT_EQ(getActiveSchemeRole(), previousRole);
+	}
+
 }	 // namespace guillaume::tests

@@ -25,6 +25,7 @@
 
 #include <stdexcept>
 #include <string>
+#include <vector>
 
 namespace guillaume
 {
@@ -362,14 +363,51 @@ namespace guillaume
 
 	namespace
 	{
-		ThemeSchemeRole activeSchemeRole = ThemeSchemeRole::Light;
-
-		/// Theme read by every accessor below. Built on first use so it does
-		/// not depend on the initialization order of defaultTheme.
-		Theme &activeTheme(void)
+		/// The theme seen outside a running frame. Built on first use so it
+		/// does not depend on the initialization order of defaultTheme.
+		Theme &fallbackTheme(void)
 		{
 			static Theme theme = initializeDefaultTheme();
 			return theme;
+		}
+
+		/// The color scheme seen outside a running frame.
+		ThemeSchemeRole &fallbackSchemeRole(void)
+		{
+			static ThemeSchemeRole role = ThemeSchemeRole::Light;
+			return role;
+		}
+
+		/// Theme and scheme selected by the application whose frame runs
+		/// on the current thread.
+		struct ActiveView {
+			Theme *theme { nullptr };					///< Frame's theme
+			ThemeSchemeRole *schemeRole { nullptr };	///< Frame's scheme
+		};
+
+		/// Stack of active views of the current thread; the last one wins.
+		/// Thread-local so that two applications running frames on two
+		/// threads do not see each other's theme. Kept here, in the
+		/// implementation, so ScopedActiveTheme can nest.
+		std::vector<ActiveView> &activeViews(void)
+		{
+			thread_local std::vector<ActiveView> views;
+			return views;
+		}
+
+		/// Theme read by every accessor below.
+		Theme &activeTheme(void)
+		{
+			const auto &views = activeViews();
+			return views.empty() ? fallbackTheme() : *views.back().theme;
+		}
+
+		/// Scheme read by every accessor below.
+		ThemeSchemeRole &activeSchemeRole(void)
+		{
+			auto &views = activeViews();
+			return views.empty() ? fallbackSchemeRole()
+								 : *views.back().schemeRole;
 		}
 	}	 // namespace
 
@@ -385,13 +423,18 @@ namespace guillaume
 
 	const Scheme &getActiveScheme(void)
 	{
-		return getActiveTheme().getScheme(activeSchemeRole);
+		return getActiveTheme().getScheme(activeSchemeRole());
+	}
+
+	ThemeSchemeRole getActiveSchemeRole(void)
+	{
+		return activeSchemeRole();
 	}
 
 	void setActiveScheme(ThemeSchemeRole role)
 	{
 		schemeIndex(role);	  // throws for a value that is not a scheme
-		activeSchemeRole = role;
+		activeSchemeRole() = role;
 	}
 
 	const theme::Typescale &getActiveTypescale(void)
@@ -436,6 +479,21 @@ namespace guillaume
 	float getMotionDuration(theme::MotionDuration duration)
 	{
 		return getActiveTheme().getMotion().getDuration(duration);
+	}
+
+	ScopedActiveTheme::ScopedActiveTheme(Theme &theme,
+										 ThemeSchemeRole &schemeRole)
+	{
+		schemeIndex(schemeRole);	// throws for a value that is not a scheme
+		activeViews().push_back({ &theme, &schemeRole });
+	}
+
+	ScopedActiveTheme::~ScopedActiveTheme(void)
+	{
+		auto &views = activeViews();
+		if (!views.empty()) {
+			views.pop_back();
+		}
 	}
 
 }	 // namespace guillaume

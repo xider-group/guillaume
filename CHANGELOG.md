@@ -20,6 +20,24 @@ Versions follow the calendar scheme described in
   drawn untransformed. The vertex shaders also consume every attribute of
   evan's vertex input state, which removes the validation-layer warnings about
   attributes not consumed by the vertex shader.
+### Added
+
+- `Application::getTheme()`, `Application::setTheme()`,
+  `Application::getSchemeRole()` and `Application::setSchemeRole()`: an
+  application owns the theme and scheme it renders with,
+  `ScopedActiveTheme` makes a theme the active one for the duration of a
+  scope, and `Application` uses it for every frame (#146).
+- `getActiveSchemeRole()` returns which of the six schemes is in use.
+
+### Changed
+
+- The active theme and the selected scheme are a frame-scoped view of the
+  running application: `getActiveTheme()`, `getActiveColor()`,
+  `getTypeToken()` and the other accessors resolve the theme of the
+  application whose `routine()` runs, and the process-wide fallback outside a
+  frame. Two applications no longer share a theme; a new application copies
+  the theme and scheme active at construction, so calling `setActiveTheme()`
+  and `setActiveScheme()` before building it keeps working (#146).
 
 ## [2026.7.1] - 2026-12-06
 

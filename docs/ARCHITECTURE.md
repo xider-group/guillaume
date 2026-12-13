@@ -224,8 +224,11 @@ so it is a possible future API redesign, not a requirement of the ECS.
   size or variant.
 - **Theme tokens** are read through the free accessors in `theme.hpp`
   (`getActiveColor`, `getShapeRadius`, …), which resolve against
-  `getActiveTheme()`. Replace it with `setActiveTheme()` before building a
-  scene.
+  `getActiveTheme()`. Each application owns a theme
+  (`Application::getTheme()`) and installs it for the duration of its frame
+  with `ScopedActiveTheme`; outside a frame the accessors read the
+  process-wide fallback, which `setActiveTheme()` replaces before an
+  application is built.
 
 ## Design Goal
 
