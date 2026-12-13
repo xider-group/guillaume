@@ -61,6 +61,21 @@ namespace guillaume::components
 		return *this;
 	}
 
+	const std::string &Text::getFontFamily(void) const
+	{
+		return _fontFamily;
+	}
+
+	Text &Text::setFontFamily(const std::string &fontFamily)
+	{
+		if (_fontFamily == fontFamily) {
+			return *this;
+		}
+		_fontFamily = fontFamily;
+		setHasChanged(true);
+		return *this;
+	}
+
 	theme::FontWeight Text::getFontWeight(void) const
 	{
 		return _fontWeight;
@@ -96,6 +111,7 @@ namespace guillaume::components
 
 	Text &Text::setTypeToken(const theme::TypeToken &token)
 	{
+		setFontFamily(token.fontFamily);
 		setFontSize(token.fontSize);
 		setFontWeight(token.fontWeight);
 		setLineHeight(token.lineHeight);

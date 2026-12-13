@@ -364,7 +364,8 @@ namespace guillaume::entities::tests
 
 		guillaume::tests::FakeSystemIO systemIo;
 		systemIo.files[glyphCodePointsPath] = "home 41\n";
-		systemIo.addFileFromDisk(glyphFontPath, "fonts/Roboto-Regular.ttf");
+		systemIo.addFileFromDisk(glyphFontPath,
+								 "fonts/Roboto/Roboto-Regular.ttf");
 		auto ressourceProvider =
 			std::make_shared<utility::RessourceProvider>(systemIo);
 

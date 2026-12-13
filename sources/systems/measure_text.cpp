@@ -74,7 +74,8 @@ namespace guillaume::systems
 
 		MeasureTextCacheKey cacheKey { textComponent.getContent(),
 									   textComponent.getFontSize(),
-									   textComponent.getFontWeight() };
+									   textComponent.getFontWeight(),
+									   textComponent.getFontFamily() };
 		const float lineHeight = textComponent.getLineHeight();
 
 		getLogger().debug() << "Measuring text '" << cacheKey.content
@@ -95,7 +96,7 @@ namespace guillaume::systems
 		utility::graphic::Text text(
 			_ressourceProvider, transformComponent.getPose(),
 			colorComponent.getColor(), cacheKey.content, cacheKey.fontSize,
-			theme::fontPath(cacheKey.fontWeight));
+			theme::fontPath(cacheKey.fontFamily, cacheKey.fontWeight));
 		text.setColor(utility::graphic::Color32Bit());
 
 		auto textSize = _engine.measureText(text);

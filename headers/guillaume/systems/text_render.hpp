@@ -43,15 +43,15 @@ namespace guillaume::systems
 	 * uploaded only when a component of the entity changed since the last
 	 * frame; an unchanged entity keeps its object without a new upload.
 	 * - components::Transform gives the pose the text is drawn at.
-	 * - components::Text gives the string, the font size and the font
-	 *   weight. The font file is chosen from the weight by
-	 *   theme::fontPath.
+	 * - components::Text gives the string, the font family, the font size
+	 *   and the font weight. The font file is chosen from the family and
+	 *   the weight by theme::fontPath.
 	 * - components::Color gives the text color.
 	 *
 	 * The size of the text is not computed here: systems::MeasureText writes
 	 * it into components::Bound during the Measure phase, with the same
-	 * font, and the layout uses it. systems::Typography fills the font size
-	 * and weight from a type-scale role before that.
+	 * font, and the layout uses it. systems::Typography fills the font
+	 * family, size and weight from a type-scale role before that.
 	 *
 	 * @see components::Text, systems::MeasureText, systems::Typography
 	 * @see RenderHandleMap

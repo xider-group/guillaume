@@ -97,10 +97,12 @@ FetchContent_MakeAvailable(guillaume)
 target_link_libraries(my_app PRIVATE guillaume)
 ```
 
-Guillaume loads its bundled fonts as `fonts/Roboto-Regular.ttf` and
-`fonts/Roboto-Medium.ttf` through the `utility::RessourceProvider` you pass to
-`Application`, so the resource root must contain the repository's `fonts/`
-directory (installed to `share/guillaume/fonts`).
+Guillaume loads its bundled fonts as
+`fonts/<Family>/<Family>-<Weight>.ttf` (today `fonts/Roboto/Roboto-Regular.ttf`,
+`fonts/Roboto/Roboto-Medium.ttf` and the seven other upright Roboto weights)
+through the `utility::RessourceProvider` you pass to `Application`, so the
+resource root must contain the repository's `fonts/` directory (installed to
+`share/guillaume/fonts`).
 
 `cmake --install` also writes a `guillaumeConfig.cmake`, but
 `find_package(guillaume)` does not work yet: the installed `utility` package

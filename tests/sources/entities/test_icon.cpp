@@ -87,7 +87,7 @@ namespace guillaume::entities::tests
 			{
 				systemIo.files[GLYPH_CODEPOINTS_PATH] = "home 41\n";
 				systemIo.addFileFromDisk(GLYPH_FONT_PATH,
-										 "fonts/Roboto-Regular.ttf");
+										 "fonts/Roboto/Roboto-Regular.ttf");
 				ressourceProvider =
 					std::make_shared<utility::RessourceProvider>(systemIo);
 				measureGlyph =

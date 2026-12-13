@@ -42,7 +42,7 @@ namespace guillaume::components
 	 * entity's components::Color.
 	 *
 	 * Writers: entities::Text and the widget systems set the content;
-	 * systems::Typography writes the four font metrics every frame on an
+	 * systems::Typography writes the five font metrics every frame on an
 	 * entity that also has a components::Typography; systems::TextInput
 	 * appends typed text to the content and systems::KeyboardControl moves
 	 * the cursor and deletes around it.
@@ -65,7 +65,10 @@ namespace guillaume::components
 	{
 		private:
 		std::string _content {};	///< Content, UTF-8
-		float _fontSize { 24 };		///< Font size, in dp
+		std::string _fontFamily {
+			"Roboto"
+		};	  ///< Font family; selects the fonts/<family>/ directory
+		float _fontSize { 24 };	   ///< Font size, in dp
 		theme::FontWeight _fontWeight {
 			theme::FontWeight::Regular
 		};	  ///< Font weight; selects the font file
@@ -108,6 +111,26 @@ namespace guillaume::components
 		 * @return The font size, in dp (24 by default).
 		 */
 		float getFontSize(void) const;
+
+		/**
+		 * @brief Get the font family.
+		 * @return The family name (Roboto by default).
+		 */
+		const std::string &getFontFamily(void) const;
+
+		/**
+		 * @brief Set the font family.
+		 *
+		 * The family and the weight select the font file the text is
+		 * measured and drawn with (see theme::fontPath). A family that is
+		 * not bundled falls back to Roboto. Marks the component changed
+		 * only when the family differs.
+		 *
+		 * @param fontFamily The name of the family, for instance the
+		 * TypeToken::fontFamily of a role.
+		 * @return This component, for chaining.
+		 */
+		Text &setFontFamily(const std::string &fontFamily);
 
 		/**
 		 * @brief Set the font size.
@@ -158,8 +181,8 @@ namespace guillaume::components
 		Text &setLineHeight(float lineHeight);
 
 		/**
-		 * @brief Apply the three metrics of a typescale token at once: font
-		 * size, weight and line height.
+		 * @brief Apply the four metrics of a typescale token at once:
+		 * font family, size, weight and line height.
 		 *
 		 * Marks the component changed only when at least one metric
 		 * differs, so systems::Typography can call it every frame.

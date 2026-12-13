@@ -28,6 +28,7 @@
 #include <cstddef>
 #include <iterator>
 #include <stdexcept>
+#include <string>
 #include <type_traits>
 
 namespace guillaume::tests
@@ -307,12 +308,37 @@ namespace guillaume::tests
 		EXPECT_THROW(typescale.get(theme::TypeRole::Count), std::out_of_range);
 	}
 
-	TEST_F(TestTheme, FontWeightSelectsBundledFont)
+	TEST_F(TestTheme, FontPathMapsFamilyAndWeight)
 	{
-		EXPECT_EQ(theme::fontPath(theme::FontWeight::Regular),
-				  "fonts/Roboto-Regular.ttf");
-		EXPECT_EQ(theme::fontPath(theme::FontWeight::Medium),
-				  "fonts/Roboto-Medium.ttf");
+		struct Expected {
+			theme::FontWeight weight;
+			const char *suffix;
+		};
+		const Expected expected[] = {
+			{ theme::FontWeight::Thin, "Thin" },
+			{ theme::FontWeight::ExtraLight, "ExtraLight" },
+			{ theme::FontWeight::Light, "Light" },
+			{ theme::FontWeight::Regular, "Regular" },
+			{ theme::FontWeight::Medium, "Medium" },
+			{ theme::FontWeight::SemiBold, "SemiBold" },
+			{ theme::FontWeight::Bold, "Bold" },
+			{ theme::FontWeight::ExtraBold, "ExtraBold" },
+			{ theme::FontWeight::Black, "Black" },
+		};
+
+		for (const auto &entry: expected) {
+			EXPECT_EQ(theme::fontPath("Roboto", entry.weight),
+					  std::string("fonts/Roboto/Roboto-") + entry.suffix
+						  + ".ttf");
+		}
+		EXPECT_EQ(theme::fontPath("", theme::FontWeight::Bold),
+				  "fonts/Roboto/Roboto-Bold.ttf");
+	}
+
+	TEST_F(TestTheme, UnknownFamilyFallsBackToRoboto)
+	{
+		EXPECT_EQ(theme::fontPath("Courier New", theme::FontWeight::Medium),
+				  "fonts/Roboto/Roboto-Medium.ttf");
 	}
 
 	TEST_F(TestTheme, ShapeScaleMatchesMaterialBaseline)

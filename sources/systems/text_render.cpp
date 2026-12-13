@@ -95,7 +95,8 @@ namespace guillaume::systems
 			_ressourceProvider, transformComponent.getPose(),
 			colorComponent.getColor(), textComponent.getContent(),
 			textComponent.getFontSize(),
-			theme::fontPath(textComponent.getFontWeight()));
+			theme::fontPath(textComponent.getFontFamily(),
+							textComponent.getFontWeight()));
 
 		// An empty content, or one made of spaces only, lays out no glyph
 		// and builds a mesh without vertices. Uploading it would create a

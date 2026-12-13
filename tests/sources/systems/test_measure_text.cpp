@@ -37,6 +37,7 @@
 #include "guillaume/ecs/level_order_traveler.hpp"
 
 #include "mocks/engine_mock.hpp"
+#include "mocks/fake_system_io.hpp"
 #include "systems/test_measure_text.hpp"
 
 namespace
@@ -48,7 +49,7 @@ namespace
 			std::make_unique<guillaume::tests::EngineMock>();
 		guillaume::tests::EngineMock *enginePtr = engineStub.get();
 		std::unique_ptr<utility::Engine> engine { std::move(engineStub) };
-		utility::DefaultSystemIO systemIo;
+		guillaume::tests::FakeSystemIO systemIo;
 		std::shared_ptr<utility::RessourceProvider> ressourceProvider =
 			std::make_shared<utility::RessourceProvider>(systemIo);
 		guillaume::systems::MeasureText measureTextSystem { ressourceProvider,
@@ -61,6 +62,12 @@ namespace
 
 		void SetUp(void) override
 		{
+			// Keep the real Roboto files: measuring builds a real text.
+			systemIo.addFileFromDisk("fonts/Roboto/Roboto-Regular.ttf",
+									 "fonts/Roboto/Roboto-Regular.ttf");
+			systemIo.addFileFromDisk("fonts/Roboto/Roboto-Bold.ttf",
+									 "fonts/Roboto/Roboto-Bold.ttf");
+
 			auto entity		 = std::make_shared<guillaume::ecs::Entity>();
 			entityIdentifier = entity->getIdentifier();
 			entity->setSignature(
@@ -155,6 +162,45 @@ TEST_F(MeasureTextFixture, CacheStaysBoundedWhenTheContentKeepsChanging)
 			entityIdentifier);
 	EXPECT_EQ(bound.getWidth(), 140U);
 	EXPECT_EQ(measureTextSystem.size(), 10U);
+}
+
+TEST_F(MeasureTextFixture, UsesTheFamilyAndWeightOfTheToken)
+{
+	auto &text = componentRegistry.getComponent<guillaume::components::Text>(
+		entityIdentifier);
+	text.setContent("Hello").setTypeToken(guillaume::theme::TypeToken {
+		"Roboto", guillaume::theme::FontWeight::Bold, 14.0f, 20.0f, 0.0f });
+	enginePtr->textMeasurement = { 140.0f, 28.0f };
+	guillaume::ecs::LevelOrderTraveler traveler;
+
+	measureTextSystem.routine(componentRegistry, entityRegistry, traveler);
+
+	// The family and the weight of the token chose the file the provider
+	// was asked to load.
+	EXPECT_EQ(enginePtr->lastMeasuredFontPath, "fonts/Roboto/Roboto-Bold.ttf");
+	EXPECT_EQ(enginePtr->measureTextCallCount, 1);
+}
+
+TEST_F(MeasureTextFixture, ChangingTheFamilyMeasuresAgain)
+{
+	auto &text = componentRegistry.getComponent<guillaume::components::Text>(
+		entityIdentifier);
+	text.setContent("Same size").setFontFamily("Roboto");
+	enginePtr->textMeasurement = { 140.0f, 28.0f };
+	guillaume::ecs::LevelOrderTraveler traveler;
+
+	measureTextSystem.routine(componentRegistry, entityRegistry, traveler);
+	EXPECT_EQ(enginePtr->measureTextCallCount, 1);
+
+	// The fallback path is the same, but the family is part of the cache
+	// key: the size is measured again instead of reusing the Roboto one.
+	text.setFontFamily("Courier New");
+	measureTextSystem.routine(componentRegistry, entityRegistry, traveler);
+
+	EXPECT_EQ(enginePtr->measureTextCallCount, 2);
+	EXPECT_EQ(measureTextSystem.size(), 2U);
+	EXPECT_EQ(enginePtr->lastMeasuredFontPath,
+			  "fonts/Roboto/Roboto-Regular.ttf");
 }
 
 namespace guillaume::systems::tests
