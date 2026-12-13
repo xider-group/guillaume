@@ -28,6 +28,7 @@
 
 #include "guillaume/components/hierarchy.hpp"
 #include "guillaume/components/layout_extent.hpp"
+#include "guillaume/components/scrollable.hpp"
 #include "guillaume/ecs/entity.hpp"
 
 namespace guillaume::systems
@@ -359,6 +360,19 @@ namespace guillaume::systems
 				break;
 		}
 
+		// A scrollable container shows a window onto content that may be
+		// larger: the offset moves the children against the main axis (a
+		// content scrolled down or right moves up or left). It is applied
+		// after the alignment so that scrolling does not re-align the
+		// children. The cross axis is left alone.
+		float scrollMain = 0.0f;
+		if (registry.hasComponent<components::Scrollable>(parentIdentifier)) {
+			const auto offset =
+				registry.getComponent<components::Scrollable>(parentIdentifier)
+					.getContentOffset();
+			scrollMain = horizontal ? offset.x : offset.y;
+		}
+
 		for (const auto &child: children) {
 			const float childMain  = horizontal ? child.width : child.height;
 			const float childCross = horizontal ? child.height : child.width;
@@ -368,9 +382,13 @@ namespace guillaume::systems
 							crossRegion, childCross);
 
 			// Offsets in the plane of the container (x to the right, y up),
-			// turned into world space along its right and up axes.
-			const float localX = horizontal ? cursor : crossPosition;
-			const float localY = horizontal ? -crossPosition : -cursor;
+			// turned into world space along its right and up axes. The
+			// cursor grows rightwards on a row and downwards on a column:
+			// taking the scrolled distance off it moves the children against
+			// the scroll direction.
+			const float mainPosition = cursor - scrollMain;
+			const float localX = horizontal ? mainPosition : crossPosition;
+			const float localY = horizontal ? -crossPosition : -mainPosition;
 
 			auto &childTransform =
 				registry.getComponent<components::Transform>(child.identifier);

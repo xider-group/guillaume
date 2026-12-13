@@ -46,13 +46,15 @@ namespace guillaume::components
 	 * 	.setScrollStep(utility::math::Vector2F({ 0.0f, 24.0f }));
 	 * @endcode
 	 *
-	 * This component only holds the offset: no system of the library moves
-	 * the children by it, the code that places the content reads
-	 * getContentOffset(). Sizes and offsets are in dp, like Bound. The
-	 * setters store what they are given and mark the component changed
-	 * when the value differs; only clampOffset() keeps the offset in range.
+	 * This component only holds the offset: systems::Scroll writes it and
+	 * systems::Layout moves the arranged children of the entity by it, so a
+	 * scrollable container offsets its content. Code that places content by
+	 * hand reads getContentOffset() itself. Sizes and offsets are in dp,
+	 * like Bound. The setters store what they are given and mark the
+	 * component changed when the value differs; only clampOffset() keeps
+	 * the offset in range.
 	 *
-	 * @see systems::Scroll, Bound
+	 * @see systems::Scroll, systems::Layout, Bound
 	 */
 	class Scrollable: public ecs::Component
 	{
