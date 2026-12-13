@@ -47,11 +47,13 @@ namespace guillaume::systems
 	 * - Writes: the load state of components::Image
 	 *   (components::Image::setLoadState), the zero dimensions of
 	 *   components::Bound when it measures the texture, and one engine
-	 *   object per entity, rebuilt and uploaded every frame.
+	 *   object per entity. The object is rebuilt and uploaded only when a
+	 *   component of the entity changed since the last frame; an unchanged
+	 *   entity keeps its object without a new upload.
 	 *
-	 * Each frame the texture is requested from the resource provider. If it
-	 * cannot be loaded the fallback path is tried. The Image ends up
-	 * `Loaded` (with components::Image::isUsingFallback telling which
+	 * The texture is requested from the resource provider when the entity is
+	 * uploaded. If it cannot be loaded the fallback path is tried. The Image
+	 * ends up `Loaded` (with components::Image::isUsingFallback telling which
 	 * texture is shown) or `Failed`; in the `Failed` case nothing is drawn
 	 * and a picture drawn on an earlier frame is removed.
 	 *

@@ -42,7 +42,9 @@ namespace guillaume::systems
 	 *
 	 * Runs in the Render phase on entities with Transform, Bound and Scrim.
 	 * It reads the three and writes no component: its output is one engine
-	 * object per entity, rebuilt and uploaded every frame.
+	 * object per entity. The object is rebuilt and uploaded only when a
+	 * component of the entity changed since the last frame; an unchanged
+	 * entity keeps its object without a new upload.
 	 * - components::Transform gives the top-left corner and the orientation.
 	 * - components::Bound gives the width and height, in dp.
 	 * - components::Scrim gives the color, opacity included.

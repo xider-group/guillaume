@@ -41,18 +41,21 @@ namespace guillaume::systems
 	 * components::Mesh.
 	 *
 	 * Runs in the Render phase on entities with Transform, Bound and Mesh.
-	 * It writes no component: its output is one engine object per entity,
-	 * rebuilt and uploaded every frame.
+	 * It writes no component: its output is one engine object per entity.
+	 * The object is rebuilt and uploaded only when a component of the
+	 * entity changed since the last frame; an unchanged entity keeps its
+	 * object without a new upload, so a static model is not loaded, scanned
+	 * or uploaded again.
 	 * - components::Transform gives the pose the model is loaded at.
 	 * - components::Mesh gives the path of the model file and, optionally,
 	 *   the path of a texture applied to it.
 	 * - components::Bound is required but not read here: it is filled by
 	 *   systems::MeasureMesh for the layout.
 	 *
-	 * Each frame the model is requested from the resource provider with the
-	 * current pose. When the provider returns no model (missing or invalid
-	 * file) nothing is drawn and a model drawn on an earlier frame is
-	 * removed.
+	 * When the entity is uploaded, the model is requested from the resource
+	 * provider with the current pose. When the provider returns no model
+	 * (missing or invalid file) nothing is drawn and a model drawn on an
+	 * earlier frame is removed.
 	 *
 	 * @see components::Mesh, systems::MeasureMesh
 	 * @see RenderHandleMap
@@ -101,6 +104,10 @@ namespace guillaume::systems
 		/**
 		 * @brief Load the model of one entity at its current pose and upload
 		 * it, creating the engine object on the first frame.
+		 *
+		 * An entity whose components did not change since its object was
+		 * last uploaded is skipped: the object kept from the previous frame
+		 * is still correct.
 		 * @param entityIdentifier The entity to draw. It is skipped when the
 		 * model cannot be loaded, and skipped with a log message when one of
 		 * the three components is missing.

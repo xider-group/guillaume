@@ -42,7 +42,9 @@ namespace guillaume::systems
 	 *
 	 * Runs in the Render phase on entities with Transform, Bound and
 	 * Elevation. It reads the three and writes no component: its output is
-	 * one engine object per entity, rebuilt and uploaded every frame.
+	 * one engine object per entity. The object is rebuilt and uploaded only
+	 * when a component of the entity changed since the last frame; an
+	 * unchanged entity keeps its object without a new upload.
 	 *
 	 * The shadow is a stack of components::Elevation::getLayers shapes
 	 * centered on the bound. Each one is larger than the previous one (up to

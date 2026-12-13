@@ -66,6 +66,15 @@ namespace guillaume::systems
 			return;
 		}
 
+		// Nothing changed since the last upload: the engine object kept
+		// from the previous frame is still correct, so skip the rebuild.
+		// This is what keeps a static model from being loaded, scanned and
+		// re-uploaded on every frame.
+		if (keepIfUnchanged(getComponentRegistry().hasChanged(entityIdentifier),
+							entityIdentifier)) {
+			return;
+		}
+
 		const auto &transformComponent =
 			getComponent<components::Transform>(entityIdentifier);
 		const auto &modelComponent =

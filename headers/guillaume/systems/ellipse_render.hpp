@@ -43,7 +43,9 @@ namespace guillaume::systems
 	 *
 	 * Runs in the Render phase on entities with Transform, Bound, Color and
 	 * Ellipse. It reads the four and writes no component: its output is one
-	 * engine object per entity, rebuilt and uploaded every frame.
+	 * engine object per entity. The object is rebuilt and uploaded only when
+	 * a component of the entity changed since the last frame; an unchanged
+	 * entity keeps its object without a new upload.
 	 * - components::Transform gives the top-left corner of the bound and the
 	 *   orientation.
 	 * - components::Bound gives the two diameters, in dp: the ellipse touches

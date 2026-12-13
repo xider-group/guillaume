@@ -60,6 +60,41 @@ namespace guillaume::systems::tests
 		EXPECT_EQ(_engineStub->removeObjectCallCount, 0);
 	}
 
+	TEST_F(TestEllipseRender, SkipsUploadWhenNothingChanged)
+	{
+		const auto entity = createEllipseEntity();
+
+		_ellipseSystem->update(entity);
+		_componentRegistry.resetChangedFlags();
+		_ellipseSystem->update(entity);
+
+		EXPECT_EQ(_engineStub->createObjectCallCount, 1);
+		EXPECT_EQ(_engineStub->updateObjectCallCount, 0);
+
+		// The unchanged update still marks the object used, so a full frame
+		// around it keeps the handle.
+		_ellipseSystem->prepare();
+		_ellipseSystem->update(entity);
+		_ellipseSystem->cleanup();
+
+		EXPECT_EQ(_engineStub->removeObjectCallCount, 0);
+		EXPECT_EQ(_ellipseSystem->size(), 1u);
+	}
+
+	TEST_F(TestEllipseRender, ChangeAfterResetUpdatesRenderObject)
+	{
+		const auto entity = createEllipseEntity();
+
+		_ellipseSystem->update(entity);
+		_componentRegistry.resetChangedFlags();
+		_componentRegistry.getComponent<components::Ellipse>(entity)
+			.setSegments(16);
+		_ellipseSystem->update(entity);
+
+		EXPECT_EQ(_engineStub->createObjectCallCount, 1);
+		EXPECT_EQ(_engineStub->updateObjectCallCount, 1);
+	}
+
 	TEST_F(TestEllipseRender, PoseChangeUpdatesRenderObjectInPlace)
 	{
 		const auto entity = createEllipseEntity();

@@ -129,6 +129,41 @@ namespace guillaume::systems::tests
 		EXPECT_EQ(_engineMock->updateObjectCallCount, 1u);
 	}
 
+	TEST_F(TestSurfaceRender, ElevationSkipsUploadWhenNothingChanged)
+	{
+		const auto entity = createEntity<components::Elevation>();
+
+		_elevationSystem->update(entity);
+		_componentRegistry.resetChangedFlags();
+		_elevationSystem->update(entity);
+
+		EXPECT_EQ(_engineMock->createObjectCallCount, 1u);
+		EXPECT_EQ(_engineMock->updateObjectCallCount, 0u);
+
+		// The unchanged update still marks the object used, so a full frame
+		// around it keeps the handle.
+		_elevationSystem->prepare();
+		_elevationSystem->update(entity);
+		_elevationSystem->cleanup();
+
+		EXPECT_EQ(_engineMock->removeObjectCallCount, 0u);
+		EXPECT_EQ(_elevationSystem->size(), 1u);
+	}
+
+	TEST_F(TestSurfaceRender, ElevationChangeAfterResetUploadsAgain)
+	{
+		const auto entity = createEntity<components::Elevation>();
+
+		_elevationSystem->update(entity);
+		_componentRegistry.resetChangedFlags();
+		_componentRegistry.getComponent<components::Elevation>(entity)
+			.setSpread(4.0f);
+		_elevationSystem->update(entity);
+
+		EXPECT_EQ(_engineMock->createObjectCallCount, 1u);
+		EXPECT_EQ(_engineMock->updateObjectCallCount, 1u);
+	}
+
 	TEST_F(TestSurfaceRender, ElevationCleanupRemovesUnusedMesh)
 	{
 		const auto entity = createEntity<components::Elevation>();
@@ -156,6 +191,41 @@ namespace guillaume::systems::tests
 		const auto entity = createEntity<components::Scrim>();
 
 		_scrimSystem->update(entity);
+		_scrimSystem->update(entity);
+
+		EXPECT_EQ(_engineMock->createObjectCallCount, 1u);
+		EXPECT_EQ(_engineMock->updateObjectCallCount, 1u);
+	}
+
+	TEST_F(TestSurfaceRender, ScrimSkipsUploadWhenNothingChanged)
+	{
+		const auto entity = createEntity<components::Scrim>();
+
+		_scrimSystem->update(entity);
+		_componentRegistry.resetChangedFlags();
+		_scrimSystem->update(entity);
+
+		EXPECT_EQ(_engineMock->createObjectCallCount, 1u);
+		EXPECT_EQ(_engineMock->updateObjectCallCount, 0u);
+
+		// The unchanged update still marks the object used, so a full frame
+		// around it keeps the handle.
+		_scrimSystem->prepare();
+		_scrimSystem->update(entity);
+		_scrimSystem->cleanup();
+
+		EXPECT_EQ(_engineMock->removeObjectCallCount, 0u);
+		EXPECT_EQ(_scrimSystem->size(), 1u);
+	}
+
+	TEST_F(TestSurfaceRender, ScrimChangeAfterResetUploadsAgain)
+	{
+		const auto entity = createEntity<components::Scrim>();
+
+		_scrimSystem->update(entity);
+		_componentRegistry.resetChangedFlags();
+		_componentRegistry.getComponent<components::Scrim>(entity).setColor(
+			utility::graphic::Color32Bit(255, 0, 0, 128));
 		_scrimSystem->update(entity);
 
 		EXPECT_EQ(_engineMock->createObjectCallCount, 1u);

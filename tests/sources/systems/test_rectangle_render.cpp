@@ -250,6 +250,53 @@ namespace guillaume::systems::tests
 		EXPECT_THROW(borders.setWidth(-1.0f), std::invalid_argument);
 	}
 
+	TEST_F(TestRectangleRender, FocusRingSkipsUploadWhenNothingChanged)
+	{
+		const auto entity = createRectangle();
+		_componentRegistry.addComponent<components::StyleState>(entity)
+			.setFocused(true);
+
+		FocusRingRender ring(*_engine);
+		ring.bindComponentRegistry(_componentRegistry);
+
+		ring.update(entity);
+		_componentRegistry.resetChangedFlags();
+		ring.update(entity);
+
+		EXPECT_EQ(_engineMock->createObjectCallCount, 1u);
+		EXPECT_EQ(_engineMock->updateObjectCallCount, 0u);
+
+		// The unchanged update still marks the object used, so a full frame
+		// around it keeps the handle.
+		ring.prepare();
+		ring.update(entity);
+		ring.cleanup();
+
+		EXPECT_EQ(_engineMock->removeObjectCallCount, 0u);
+		EXPECT_EQ(ring.size(), 1u);
+		ring.unbindComponentRegistry();
+	}
+
+	TEST_F(TestRectangleRender, FocusRingChangeAfterResetUploadsAgain)
+	{
+		const auto entity = createRectangle();
+		_componentRegistry.addComponent<components::StyleState>(entity)
+			.setFocused(true);
+
+		FocusRingRender ring(*_engine);
+		ring.bindComponentRegistry(_componentRegistry);
+
+		ring.update(entity);
+		_componentRegistry.resetChangedFlags();
+		_componentRegistry.getComponent<components::Bound>(entity).setWidth(
+			120.0f);
+		ring.update(entity);
+
+		EXPECT_EQ(_engineMock->createObjectCallCount, 1u);
+		EXPECT_EQ(_engineMock->updateObjectCallCount, 1u);
+		ring.unbindComponentRegistry();
+	}
+
 	TEST_F(TestRectangleRender, FocusRingDrawsOnlyWhileFocused)
 	{
 		const auto entity = createRectangle();

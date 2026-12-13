@@ -152,6 +152,13 @@ namespace guillaume::systems
 			return;
 		}
 
+		// Nothing changed since the last upload: the engine object kept
+		// from the previous frame is still correct, so skip the rebuild.
+		if (keepIfUnchanged(getComponentRegistry().hasChanged(entityIdentifier),
+							entityIdentifier)) {
+			return;
+		}
+
 		const utility::graphic::PositionF center = shape::pointInPlane(
 			pose, bound.getWidth() / 2.0f, -bound.getHeight() / 2.0f);
 
