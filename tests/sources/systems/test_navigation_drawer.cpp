@@ -314,10 +314,64 @@ namespace guillaume::systems::tests
 							/ 2.0f);
 	}
 
-	TEST_F(TestNavigationDrawerSystem, DividerSystemKeepsThePoseOfTheLayout)
+	TEST_F(TestNavigationDrawerSystem, TheLayoutOwnsTheSlotAndTheDividerThePose)
 	{
-		// The divider is a real one: systems::Divider (Measure phase) runs
-		// before the drawer (Layout phase) every frame.
+		// The divider is a real one, with a leading inset. The drawer
+		// arranges its children (systems::Layout hands the slot to the
+		// divider), then systems::Divider draws the line in it: that is the
+		// registration order of the core systems.
+		guillaume::systems::Divider dividerSystem;
+		_registry.addComponent<components::Divider>(_divider)
+			.setLength(296.0f)
+			.setInset(16.0f)
+			.setVariant(components::Divider::Variant::Inset);
+		_registry.addComponent<components::Color>(_divider);
+		_registry.addComponent<components::Line>(_divider);
+		dividerSystem.bindComponentRegistry(_registry);
+
+		const auto frame = [this, &dividerSystem]() {
+			_system.update(_entity);
+			dividerSystem.update(_divider);
+		};
+		const auto &transform =
+			_registry.getComponent<components::Transform>(_divider);
+		const auto &divider =
+			_registry.getComponent<components::Divider>(_divider);
+		const auto pose = [&transform]() {
+			return transform.getPose();
+		};
+
+		frame();
+
+		// The slot is the padding of the drawer, under the entries before
+		// it; the line starts one inset further right.
+		EXPECT_FLOAT_EQ(divider.getOriginPose().getPosition().getX(),
+						guillaume::systems::NavigationDrawer::Padding);
+		EXPECT_LT(divider.getOriginPose().getPosition().getY(), 0.0f);
+		EXPECT_FLOAT_EQ(pose().getPosition().getX(),
+						guillaume::systems::NavigationDrawer::Padding + 16.0f);
+		EXPECT_FLOAT_EQ(
+			_registry.getComponent<components::Bound>(_divider).getWidth(),
+			296.0f - 16.0f);
+
+		// From there the pose never moves again, and no component of the
+		// divider is marked changed: the two writers do not fight.
+		const auto settled = pose();
+		_registry.resetChangedFlags();
+		for (int settledFrame = 0; settledFrame < 3; ++settledFrame) {
+			frame();
+			EXPECT_EQ(pose(), settled) << settledFrame;
+			EXPECT_FALSE(_registry.hasChanged(_divider)) << settledFrame;
+			_registry.resetChangedFlags();
+		}
+
+		dividerSystem.unbindComponentRegistry();
+	}
+
+	TEST_F(TestNavigationDrawerSystem, TheDividerKeepsItsRowWhateverItDraws)
+	{
+		// The divider reserves the same vertical slot whether its line is
+		// inset or not: the drawer spacing does not depend on the variant.
 		guillaume::systems::Divider dividerSystem;
 		_registry.addComponent<components::Divider>(_divider).setLength(296.0f);
 		_registry.addComponent<components::Color>(_divider);
@@ -325,36 +379,36 @@ namespace guillaume::systems::tests
 		dividerSystem.bindComponentRegistry(_registry);
 
 		const auto frame = [this, &dividerSystem]() {
-			dividerSystem.update(_divider);
 			_system.update(_entity);
+			dividerSystem.update(_divider);
 		};
-		const auto pose = [this]() {
-			return _registry.getComponent<components::Transform>(_divider)
-				.getPose();
+		const auto yOfEntry = [this](ecs::Entity::Identifier identifier) {
+			return _registry.getComponent<components::Transform>(identifier)
+				.getPose()
+				.getPosition()
+				.getY();
 		};
 
 		frame();
-		const auto placed = pose();
-		// The drawer placed it: under the entries before it, inside the
-		// padding.
-		EXPECT_FLOAT_EQ(placed.getPosition().getX(),
-						guillaume::systems::NavigationDrawer::Padding);
-		EXPECT_NE(placed.getPosition().getY(), 0.0f);
-
-		// systems::Divider adopts that pose instead of writing its own
-		// back, so the two systems do not fight.
-		dividerSystem.update(_divider);
-		EXPECT_EQ(pose(), placed);
-
-		_registry.resetChangedFlags();
+		// One extra frame: the divider writes its own Bound (thickness) on
+		// the first one, and the drawer reads it from the next.
 		frame();
+		const std::vector<ecs::Entity::Identifier> entries {
+			_section, _destinations[0], _destinations[1], _divider,
+			_destinations[2]
+		};
+		std::vector<float> slots;
+		for (const auto entry: entries) {
+			slots.push_back(yOfEntry(entry));
+		}
+
+		_registry.getComponent<components::Divider>(_divider).setVariant(
+			components::Divider::Variant::Middle);
 		frame();
 
-		EXPECT_EQ(pose(), placed);
-		EXPECT_FALSE(_registry.hasChanged(_divider));
-		EXPECT_FLOAT_EQ(
-			_registry.getComponent<components::Bound>(_divider).getWidth(),
-			296.0f);
+		for (std::size_t index = 0; index < entries.size(); ++index) {
+			EXPECT_FLOAT_EQ(yOfEntry(entries[index]), slots[index]) << index;
+		}
 
 		dividerSystem.unbindComponentRegistry();
 	}

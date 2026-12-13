@@ -36,16 +36,29 @@ namespace guillaume::systems
 	 * @brief Turns the configuration of a divider (a thin horizontal
 	 * separator line) into the geometry that is drawn.
 	 *
-	 * Runs in the Measure phase on entities with Divider, Transform, Bound,
-	 * Color and Line, so the size is known before the layout.
+	 * Runs in the Layout phase, after systems::Layout and after the widget
+	 * systems that arrange their own children, on entities with Divider,
+	 * Transform, Bound, Color and Line.
+	 *
+	 * **The Transform of a divider has one writer: this system.**
+	 * systems::Layout arranges a divider like any other child, but instead
+	 * of writing its Transform it hands the resolved slot to
+	 * components::Divider (setOriginPose). This system then runs, in the
+	 * same phase, and writes the drawn pose: the slot moved right by the
+	 * leading inset. The inset is therefore applied once per frame, to the
+	 * slot of that frame, and reading back the Transform it wrote never
+	 * compounds it. A divider that no layout arranges (no parent, or a
+	 * parent that does not list it) keeps the origin pose its owner gave it
+	 * in components::Divider and is placed from there.
+	 *
 	 * - Reads: components::Divider (length, thickness, leading and trailing
 	 *   insets, color, origin pose).
-	 * - Writes: components::Transform (the origin moved right by the
-	 *   leading inset), components::Bound (the length minus both insets, by
-	 *   the thickness), the thickness of components::Line and
+	 * - Writes: components::Transform (the slot moved right by the leading
+	 *   inset), components::Bound (the length minus both insets, by the
+	 *   thickness), the thickness of components::Line and
 	 *   components::Color. systems::LineRender draws the result.
-	 * - It also writes back into components::Divider the pose it applied,
-	 *   to detect on the next call that something else moved the entity.
+	 * - It also writes the drawn pose back into components::Divider, where
+	 *   getAppliedPose() returns it.
 	 *
 	 * This is the reference example of the widget shape used across the
 	 * library: components::Divider holds the state, this system holds the
@@ -57,10 +70,12 @@ namespace guillaume::systems
 	 * @endcode
 	 *
 	 * Transform, Bound, the Line thickness and Color of a divider are
-	 * overwritten every frame: change components::Divider, not them.
+	 * overwritten every frame: change components::Divider, not them. Moving
+	 * a divider inside a layout is not possible: its parent layout owns its
+	 * slot and hands it over every frame.
 	 *
 	 * @see components::Divider, entities::Divider
-	 * @see systems::LineRender
+	 * @see systems::Layout, systems::LineRender
 	 */
 	class Divider:
 		public ecs::SystemFiller<components::Divider, components::Transform,
@@ -69,7 +84,7 @@ namespace guillaume::systems
 	{
 		public:
 		/**
-		 * @brief Create the system in the Measure phase.
+		 * @brief Create the system in the Layout phase.
 		 */
 		Divider(void);
 
@@ -81,14 +96,17 @@ namespace guillaume::systems
 		/**
 		 * @brief Write the geometry of one divider from its configuration.
 		 *
-		 * update() calls this every frame. Call it directly when the result
-		 * is needed before the next frame, for example right after changing
-		 * the configuration while building a scene.
+		 * Writes the transform as the origin pose moved right by the
+		 * leading inset, then the Bound, the Line thickness and the Color.
+		 * It does not look at the current Transform: the origin pose in
+		 * components::Divider is the only input, so calling it twice in a
+		 * row gives the same result and never compounds the inset.
 		 *
-		 * When the Transform differs from the pose this function applied
-		 * last (a layout or a scene moved the entity), the divider stays
-		 * where it was put: the origin stored in components::Divider is
-		 * recomputed as that position minus the leading inset.
+		 * update() calls it every frame, with the origin pose refreshed
+		 * from the slot the layout resolved. Call it directly when the
+		 * result is needed before the next frame, for example right after
+		 * changing the configuration while building a scene; a divider the
+		 * layout arranges is placed at its slot again on the next pass.
 		 * @param componentRegistry The registry holding the components.
 		 * @param entityIdentifier The divider entity. It must have Divider,
 		 * Transform, Bound, Color and Line.
@@ -100,6 +118,9 @@ namespace guillaume::systems
 
 		/**
 		 * @brief Write the geometry of one divider for this frame.
+		 *
+		 * Applies from the origin pose, which systems::Layout has just
+		 * refreshed with the slot when it arranges the divider.
 		 * @param entityIdentifier The divider entity. It is skipped, with a
 		 * log message, when one of the five components is missing.
 		 */

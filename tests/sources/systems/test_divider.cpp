@@ -29,9 +29,9 @@ namespace guillaume::systems::tests
 {
 	using Variant = components::Divider::Variant;
 
-	TEST_F(TestDividerSystem, RunsInTheMeasurePhase)
+	TEST_F(TestDividerSystem, RunsInTheLayoutPhase)
 	{
-		EXPECT_EQ(_system.getPhase(), ecs::Phase::Measure);
+		EXPECT_EQ(_system.getPhase(), ecs::Phase::Layout);
 	}
 
 	TEST_F(TestDividerSystem, FullWidthSpansTheWholeLength)
@@ -110,26 +110,46 @@ namespace guillaume::systems::tests
 		EXPECT_FLOAT_EQ(positionX(), 0.0f);
 	}
 
-	TEST_F(TestDividerSystem, KeepsThePositionGivenByAnExternalMove)
+	TEST_F(TestDividerSystem, TheOriginPoseDrivesThePose)
 	{
 		config().setLength(200.0f).setVariant(Variant::Inset);
+		utility::graphic::PoseF origin;
+		origin.setPosition(utility::graphic::PositionF(120.0f, 40.0f, 0.0f));
+		config().setOriginPose(origin);
+
 		_system.update(_entity);
 
-		// A layout or the scene places the entity somewhere else.
+		// Drawn one inset to the right of the origin pose.
+		EXPECT_FLOAT_EQ(positionX(), 136.0f);
+		EXPECT_FLOAT_EQ(bound().getWidth(), 184.0f);
+	}
+
+	TEST_F(TestDividerSystem, TheDividerOwnsTheTransform)
+	{
+		config().setLength(200.0f).setVariant(Variant::Inset);
+
+		// Writing the Transform is not an external move: this system is the
+		// only writer, and the origin pose is its only input.
 		utility::graphic::PoseF moved;
 		moved.setPosition(utility::graphic::PositionF(120.0f, 40.0f, 0.0f));
 		_registry.getComponent<components::Transform>(_entity).setPose(moved);
 
 		_system.update(_entity);
 
-		// The divider stays where it was put, and keeps its size.
-		EXPECT_FLOAT_EQ(positionX(), 120.0f);
+		EXPECT_FLOAT_EQ(positionX(), 16.0f);
 		EXPECT_FLOAT_EQ(bound().getWidth(), 184.0f);
+	}
 
-		// And it stays there on later frames.
+	TEST_F(TestDividerSystem, ApplyingTwiceDoesNotCompoundTheInset)
+	{
+		config().setLength(200.0f).setVariant(Variant::Inset);
+
+		_system.update(_entity);
+		const float first = positionX();
+		_system.update(_entity);
 		_system.update(_entity);
 
-		EXPECT_FLOAT_EQ(positionX(), 120.0f);
+		EXPECT_FLOAT_EQ(positionX(), first);
 	}
 
 	TEST_F(TestDividerSystem, SteadyStateDoesNotMarkComponentsChanged)

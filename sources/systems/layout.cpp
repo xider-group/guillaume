@@ -26,6 +26,7 @@
 #include <cstdint>
 #include <utility>
 
+#include "guillaume/components/divider.hpp"
 #include "guillaume/components/hierarchy.hpp"
 #include "guillaume/components/layout_extent.hpp"
 #include "guillaume/ecs/entity.hpp"
@@ -384,7 +385,16 @@ namespace guillaume::systems
 				applyLayerToPosition(childBasePosition, orientation, layer);
 
 			childPose.setPosition(layeredPose.getPosition());
-			childTransform.setPose(childPose);
+			// A divider draws its line inset from the leading end of its
+			// slot and owns its Transform (systems::Divider is its only
+			// writer): give it the slot instead of writing the Transform
+			// here, or the two would overwrite each other every frame.
+			if (registry.hasComponent<components::Divider>(child.identifier)) {
+				registry.getComponent<components::Divider>(child.identifier)
+					.setOriginPose(childPose);
+			} else {
+				childTransform.setPose(childPose);
+			}
 
 			cursor += childMain + gap;
 		}

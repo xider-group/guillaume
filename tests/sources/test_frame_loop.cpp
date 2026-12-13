@@ -20,6 +20,7 @@
  SOFTWARE.
  */
 #include "guillaume/components/clip.hpp"
+#include "guillaume/components/divider.hpp"
 #include "guillaume/components/hierarchy.hpp"
 #include "guillaume/components/layout.hpp"
 #include "guillaume/components/transform.hpp"
@@ -54,6 +55,7 @@
 #include <guillaume/entities/text_field.hpp>
 #include <guillaume/entities/tooltip.hpp>
 #include <guillaume/entities/view.hpp>
+#include <guillaume/systems/navigation_drawer.hpp>
 
 #include <utility/event/mouse_button_event.hpp>
 #include <utility/graphic/pose.hpp>
@@ -279,6 +281,105 @@ namespace guillaume::tests
 		runFrame();
 		runFrame();
 		EXPECT_EQ(dismissals, 1);
+	}
+
+	TEST_F(TestFrameLoop, DividerIsPlacedOncePerFrameInItsSlot)
+	{
+		using Variant = components::Divider::Variant;
+
+		const float inset  = 16.0f;
+		const float length = components::NavigationDrawer::Width
+			- 2.0f * guillaume::systems::NavigationDrawer::Padding;
+
+		entities::NavigationDrawer::Builder builder(_registry, _entities);
+		auto drawer = builder.addDestination("inbox", "Inbox")
+						  .addSection("Mail")
+						  .addDivider()
+						  .addDestination("send", "Sent")
+						  .registerEntity(nullptr);
+		ASSERT_NE(drawer, nullptr);
+
+		const auto identifier = _registry
+									.getComponent<components::NavigationDrawer>(
+										drawer->getIdentifier())
+									.getDividerEntities()
+									.at(0);
+		auto &divider = _registry.getComponent<components::Divider>(identifier);
+		auto &transform =
+			_registry.getComponent<components::Transform>(identifier);
+		auto &bound = _registry.getComponent<components::Bound>(identifier);
+
+		// A divider with a leading inset inside a layout: the layout owns
+		// the slot, the divider draws the line inset from it.
+		divider.setVariant(Variant::Inset).setInset(inset);
+		runPhases();
+
+		const auto slot	 = divider.getOriginPose();
+		const auto drawn = transform.getPose();
+		EXPECT_FLOAT_EQ(drawn.getPosition().getX(),
+						slot.getPosition().getX() + inset);
+		EXPECT_FLOAT_EQ(drawn.getPosition().getY(), slot.getPosition().getY());
+		EXPECT_FLOAT_EQ(bound.getWidth(), length - inset);
+
+		// Settled: the pose is identical on every later frame, and the
+		// frame writes nothing on the divider (render caches untouched).
+		_registry.resetChangedFlags();
+		for (int frame = 0; frame < 3; ++frame) {
+			runPhases();
+			EXPECT_EQ(transform.getPose(), drawn) << frame;
+			EXPECT_EQ(divider.getOriginPose(), slot) << frame;
+			EXPECT_FALSE(_registry.hasChanged(identifier)) << frame;
+			_registry.resetChangedFlags();
+		}
+	}
+
+	TEST_F(TestFrameLoop, TheDividerSlotDoesNotDependOnItsInsets)
+	{
+		const float length = components::NavigationDrawer::Width
+			- 2.0f * guillaume::systems::NavigationDrawer::Padding;
+
+		entities::NavigationDrawer::Builder builder(_registry, _entities);
+		auto drawer = builder.addDestination("inbox", "Inbox")
+						  .addSection("Mail")
+						  .addDivider()
+						  .addDestination("send", "Sent")
+						  .registerEntity(nullptr);
+		ASSERT_NE(drawer, nullptr);
+
+		const auto identifier = _registry
+									.getComponent<components::NavigationDrawer>(
+										drawer->getIdentifier())
+									.getDividerEntities()
+									.at(0);
+		const auto sent = _registry
+							  .getComponent<components::NavigationDrawer>(
+								  drawer->getIdentifier())
+							  .getDestinationEntities()
+							  .at(1);
+		const auto yOf = [this](ecs::Entity::Identifier entity) {
+			return _registry.getComponent<components::Transform>(entity)
+				.getPose()
+				.getPosition()
+				.getY();
+		};
+
+		runPhases();
+		// The drawer spaces its entries by the Bound of each one; only the
+		// height of the divider takes room, so trimming its line does not
+		// move the entries below it.
+		const float dividerY = yOf(identifier);
+		const float sentY	 = yOf(sent);
+
+		_registry.getComponent<components::Divider>(identifier)
+			.setVariant(components::Divider::Variant::Middle);
+		runPhases();
+		runPhases();
+
+		EXPECT_FLOAT_EQ(yOf(identifier), dividerY);
+		EXPECT_FLOAT_EQ(yOf(sent), sentY);
+		EXPECT_FLOAT_EQ(
+			_registry.getComponent<components::Bound>(identifier).getWidth(),
+			length - 2.0f * 16.0f);
 	}
 
 }	 // namespace guillaume::tests

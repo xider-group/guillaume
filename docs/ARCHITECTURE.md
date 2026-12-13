@@ -99,7 +99,7 @@ under `tests/sources/systems/` work.
 | Piece | File | Holds |
 |---|---|---|
 | `components::Divider` | `components/divider.hpp` | Every piece of state: variant, length, thickness, inset, color, origin pose. |
-| `systems::Divider` | `systems/divider.hpp` | Every rule: it turns the configuration into `Transform`, `Bound`, `Line` and `Color`, each frame in the Measure phase. |
+| `systems::Divider` | `systems/divider.hpp` | Every rule: it turns the configuration into `Transform`, `Bound`, `Line` and `Color`, each frame in the Layout phase, after the layout has placed the divider. |
 | `entities::Divider` | `entities/divider.hpp` | No fields and no `update()`. A facade whose setters write the component, kept so existing code compiles. |
 
 `systems/test_divider.cpp` drives the system on a bare identifier with five
