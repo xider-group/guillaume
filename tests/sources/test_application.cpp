@@ -38,10 +38,16 @@
 #include <utility/math/vector.hpp>
 
 #include "guillaume/components/bound.hpp"
+#include "guillaume/components/color.hpp"
+#include "guillaume/components/elevation.hpp"
+#include "guillaume/components/surface_tone.hpp"
+#include "guillaume/components/text.hpp"
 #include "guillaume/components/transform.hpp"
+#include "guillaume/components/typography.hpp"
 #include "guillaume/ecs/entity.hpp"
 #include "guillaume/local_storage.hpp"
 #include "guillaume/session_storage.hpp"
+#include "guillaume/theme.hpp"
 
 #include "mocks/engine_mock.hpp"
 
@@ -186,6 +192,91 @@ namespace guillaume::tests
 			ecs::Entity::InvalidIdentifier;
 		ecs::Entity::Identifier ReflowRecordingScene::secondIdentifier =
 			ecs::Entity::InvalidIdentifier;
+		struct FirstApplicationTag;
+		struct SecondApplicationTag;
+
+		/// Scene whose text resolves a theme token and whose surface
+		/// resolves a scheme color every frame.
+		template<typename Tag> class ThemedScene: public guillaume::Scene
+		{
+			public:
+			static ThemedScene *instance;
+			static ecs::Entity::Identifier textEntity;
+			static ecs::Entity::Identifier surfaceEntity;
+
+			using guillaume::Scene::Scene;
+
+			void onEnter(void) override
+			{
+				instance = this;
+
+				auto text  = std::make_shared<ecs::Entity>();
+				textEntity = text->getIdentifier();
+				getComponentRegistry().attachEntity(*text);
+				getComponentRegistry()
+					.template registerComponentsForEntity<
+						components::Typography, components::Text>(textEntity);
+				getComponentRegistry()
+					.template getComponent<components::Typography>(textEntity)
+					.setRole(theme::TypeRole::BodyLarge);
+				addEntity(text);
+
+				auto surface  = std::make_shared<ecs::Entity>();
+				surfaceEntity = surface->getIdentifier();
+				getComponentRegistry().attachEntity(*surface);
+				getComponentRegistry()
+					.template registerComponentsForEntity<
+						components::SurfaceTone, components::Color,
+						components::Elevation>(surfaceEntity);
+				getComponentRegistry()
+					.template getComponent<components::SurfaceTone>(
+						surfaceEntity)
+					.setElevation(theme::ElevationLevel::Level0)
+					.setShadow(false);
+				addEntity(surface);
+			}
+		};
+
+		template<typename Tag> ThemedScene<Tag> *ThemedScene<Tag>::instance =
+			nullptr;
+		template<typename Tag>
+		ecs::Entity::Identifier ThemedScene<Tag>::textEntity =
+			ecs::Entity::InvalidIdentifier;
+		template<typename Tag>
+		ecs::Entity::Identifier ThemedScene<Tag>::surfaceEntity =
+			ecs::Entity::InvalidIdentifier;
+
+		/// A default theme whose BodyLarge role and Light scheme Surface
+		/// differ from the baseline, to tell two applications apart.
+		Theme themeWithBodyLarge(float fontSize,
+								 const utility::graphic::Color32Bit &surface)
+		{
+			Theme theme = defaultTheme;
+			auto token	= theme.getTypescale().get(theme::TypeRole::BodyLarge);
+			token.fontSize = fontSize;
+			theme.getTypescale().set(theme::TypeRole::BodyLarge, token);
+			theme.getScheme(ThemeSchemeRole::Light)
+				.setColor(SchemeColorRole::Surface, surface);
+			return theme;
+		}
+
+		template<typename Tag>
+		const utility::graphic::Color32Bit surfaceColorOf(void)
+		{
+			return ThemedScene<Tag>::instance->getComponentRegistry()
+				.template getComponent<components::Color>(
+					ThemedScene<Tag>::surfaceEntity)
+				.getColor();
+		}
+
+		template<typename Tag> float textFontSizeOf(void)
+		{
+			return ThemedScene<Tag>::instance->getComponentRegistry()
+				.template getComponent<components::Text>(
+					ThemedScene<Tag>::textEntity)
+				.getFontSize();
+		}
+
 	}	 // namespace
 
 	TEST_F(TestApplication, ConstructsWithRessourceProviderAndEngine)
@@ -580,6 +671,179 @@ namespace guillaume::tests
 		// The failed request is dropped and the scene was never exited.
 		EXPECT_NO_THROW(application.routine());
 		EXPECT_EQ(lifecycleLog, std::vector<std::string> { "first.enter" });
+	}
+
+	TEST_F(TestApplication, EachApplicationRunsWithItsOwnTheme)
+	{
+		utility::DefaultSystemIO systemIo;
+		auto ressourceProvider =
+			std::make_shared<utility::RessourceProvider>(systemIo);
+
+		setActiveScheme(ThemeSchemeRole::Light);
+		const Theme fallback = themeWithBodyLarge(
+			20.0f, utility::graphic::Color32Bit(10, 20, 30, 255));
+		setActiveTheme(fallback);
+
+		setActiveTheme(themeWithBodyLarge(
+			31.0f, utility::graphic::Color32Bit(200, 0, 0, 255)));
+		guillaume::Application<ThemedScene<FirstApplicationTag>> first(
+			ressourceProvider, std::make_unique<EngineMock>());
+
+		setActiveTheme(themeWithBodyLarge(
+			47.0f, utility::graphic::Color32Bit(0, 0, 200, 255)));
+		guillaume::Application<ThemedScene<SecondApplicationTag>> second(
+			ressourceProvider, std::make_unique<EngineMock>());
+
+		// Changing the process-wide theme again must not reach either
+		// application: each copied the theme active at its construction.
+		setActiveTheme(fallback);
+
+		first.routine();
+		EXPECT_FLOAT_EQ(textFontSizeOf<FirstApplicationTag>(), 31.0f);
+		EXPECT_EQ(surfaceColorOf<FirstApplicationTag>(),
+				  utility::graphic::Color32Bit(200, 0, 0, 255));
+		// The frame installed the application's theme, then restored the
+		// process-wide fallback.
+		EXPECT_FLOAT_EQ(getTypeToken(theme::TypeRole::BodyLarge).fontSize,
+						20.0f);
+		EXPECT_EQ(getActiveColor(SchemeColorRole::Surface),
+				  utility::graphic::Color32Bit(10, 20, 30, 255));
+
+		second.routine();
+		EXPECT_FLOAT_EQ(textFontSizeOf<SecondApplicationTag>(), 47.0f);
+		EXPECT_EQ(surfaceColorOf<SecondApplicationTag>(),
+				  utility::graphic::Color32Bit(0, 0, 200, 255));
+		EXPECT_FLOAT_EQ(getTypeToken(theme::TypeRole::BodyLarge).fontSize,
+						20.0f);
+		EXPECT_EQ(getActiveColor(SchemeColorRole::Surface),
+				  utility::graphic::Color32Bit(10, 20, 30, 255));
+	}
+
+	TEST_F(TestApplication, CopiesTheThemeActiveAtConstruction)
+	{
+		utility::DefaultSystemIO systemIo;
+		auto ressourceProvider =
+			std::make_shared<utility::RessourceProvider>(systemIo);
+
+		const utility::graphic::Color32Bit firstSurface(200, 0, 0, 255);
+		setActiveScheme(ThemeSchemeRole::Light);
+		setActiveTheme(themeWithBodyLarge(31.0f, firstSurface));
+
+		guillaume::Application<ThemedScene<FirstApplicationTag>> application(
+			ressourceProvider, std::make_unique<EngineMock>());
+
+		EXPECT_FLOAT_EQ(application.getTheme()
+							.getTypescale()
+							.get(theme::TypeRole::BodyLarge)
+							.fontSize,
+						31.0f);
+		EXPECT_EQ(application.getTheme()
+					  .getScheme(ThemeSchemeRole::Light)
+					  .getColor(SchemeColorRole::Surface)
+					  .getColor(),
+				  firstSurface);
+
+		// The application's theme is mutable in place.
+		application.getTheme().getShapes().setRoundness(8.0f);
+		EXPECT_FLOAT_EQ(application.getTheme().getShapes().getRoundness(),
+						8.0f);
+
+		// A later setActiveTheme() replaces the fallback, not this app.
+		setActiveTheme(themeWithBodyLarge(
+			47.0f, utility::graphic::Color32Bit(0, 0, 200, 255)));
+		EXPECT_FLOAT_EQ(application.getTheme()
+							.getTypescale()
+							.get(theme::TypeRole::BodyLarge)
+							.fontSize,
+						31.0f);
+		EXPECT_FLOAT_EQ(getTypeToken(theme::TypeRole::BodyLarge).fontSize,
+						47.0f);
+
+		application.routine();
+		EXPECT_FLOAT_EQ(textFontSizeOf<FirstApplicationTag>(), 31.0f);
+		EXPECT_EQ(surfaceColorOf<FirstApplicationTag>(), firstSurface);
+	}
+
+	TEST_F(TestApplication, SetThemeAndSchemeOnlyChangeOneApplication)
+	{
+		utility::DefaultSystemIO systemIo;
+		auto ressourceProvider =
+			std::make_shared<utility::RessourceProvider>(systemIo);
+
+		const utility::graphic::Color32Bit lightSurface(200, 0, 0, 255);
+		const utility::graphic::Color32Bit darkSurface(0, 0, 200, 255);
+		setActiveScheme(ThemeSchemeRole::Light);
+		setActiveTheme(themeWithBodyLarge(31.0f, lightSurface));
+
+		guillaume::Application<ThemedScene<FirstApplicationTag>> first(
+			ressourceProvider, std::make_unique<EngineMock>());
+		guillaume::Application<ThemedScene<SecondApplicationTag>> second(
+			ressourceProvider, std::make_unique<EngineMock>());
+
+		Theme custom = themeWithBodyLarge(47.0f, lightSurface);
+		custom.getScheme(ThemeSchemeRole::Dark)
+			.setColor(SchemeColorRole::Surface, darkSurface);
+		first.setTheme(custom);
+		first.setSchemeRole(ThemeSchemeRole::Dark);
+
+		EXPECT_EQ(first.getSchemeRole(), ThemeSchemeRole::Dark);
+		EXPECT_EQ(second.getSchemeRole(), ThemeSchemeRole::Light);
+		EXPECT_FLOAT_EQ(second.getTheme()
+							.getTypescale()
+							.get(theme::TypeRole::BodyLarge)
+							.fontSize,
+						31.0f);
+		EXPECT_THROW(first.setSchemeRole(ThemeSchemeRole::Count),
+					 std::out_of_range);
+		EXPECT_EQ(first.getSchemeRole(), ThemeSchemeRole::Dark);
+
+		first.routine();
+		second.routine();
+
+		EXPECT_FLOAT_EQ(textFontSizeOf<FirstApplicationTag>(), 47.0f);
+		EXPECT_EQ(surfaceColorOf<FirstApplicationTag>(), darkSurface);
+		EXPECT_FLOAT_EQ(textFontSizeOf<SecondApplicationTag>(), 31.0f);
+		EXPECT_EQ(surfaceColorOf<SecondApplicationTag>(), lightSurface);
+		// The process-wide selection is untouched.
+		EXPECT_EQ(getActiveSchemeRole(), ThemeSchemeRole::Light);
+		EXPECT_FLOAT_EQ(getTypeToken(theme::TypeRole::BodyLarge).fontSize,
+						31.0f);
+		EXPECT_EQ(getActiveColor(SchemeColorRole::Surface), lightSurface);
+	}
+
+	TEST_F(TestApplication, RestoresTheActiveThemeWhenAFrameThrows)
+	{
+		utility::DefaultSystemIO systemIo;
+		auto ressourceProvider =
+			std::make_shared<utility::RessourceProvider>(systemIo);
+
+		const utility::graphic::Color32Bit fallbackSurface(10, 20, 30, 255);
+		const utility::graphic::Color32Bit darkSurface(0, 0, 200, 255);
+		setActiveScheme(ThemeSchemeRole::Light);
+		setActiveTheme(themeWithBodyLarge(20.0f, fallbackSurface));
+
+		guillaume::Application<ThemedScene<FirstApplicationTag>> application(
+			ressourceProvider, std::make_unique<EngineMock>());
+
+		Theme custom = themeWithBodyLarge(33.0f, fallbackSurface);
+		custom.getScheme(ThemeSchemeRole::Dark)
+			.setColor(SchemeColorRole::Surface, darkSurface);
+		application.setTheme(custom);
+		application.setSchemeRole(ThemeSchemeRole::Dark);
+
+		ASSERT_NE(ThemedScene<FirstApplicationTag>::instance, nullptr);
+		ThemedScene<FirstApplicationTag>::instance->goToScene<StubScene>();
+
+		EXPECT_THROW(application.routine(), std::runtime_error);
+
+		// The failing frame still resolved the application's tokens...
+		EXPECT_FLOAT_EQ(textFontSizeOf<FirstApplicationTag>(), 33.0f);
+		EXPECT_EQ(surfaceColorOf<FirstApplicationTag>(), darkSurface);
+		// ...and the process-wide fallback came back anyway.
+		EXPECT_FLOAT_EQ(getTypeToken(theme::TypeRole::BodyLarge).fontSize,
+						20.0f);
+		EXPECT_EQ(getActiveColor(SchemeColorRole::Surface), fallbackSurface);
+		EXPECT_EQ(getActiveSchemeRole(), ThemeSchemeRole::Light);
 	}
 
 }	 // namespace guillaume::tests

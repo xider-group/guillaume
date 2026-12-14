@@ -50,6 +50,8 @@
 
 #include "guillaume/scene_manager.hpp"
 
+#include "guillaume/theme.hpp"
+
 #include "guillaume/event/event_bus.hpp"
 #include "guillaume/event/event_subscriber.hpp"
 
@@ -120,6 +122,21 @@ namespace guillaume
 	 * - The constructor already enters the default scene, so
 	 *   `DefaultSceneType::onEnter` runs before run() is called.
 	 *
+	 * **Theming.** The application owns its theme: getTheme() returns it and
+	 * setTheme() replaces it. The constructor copies the theme that is
+	 * active at that moment (getActiveTheme()), so calling setActiveTheme()
+	 * and setActiveScheme() before building an application keeps working.
+	 * For the duration of routine(), a ScopedActiveTheme makes the
+	 * application's theme and scheme the ones the free accessors resolve,
+	 * then restores the previous active theme, including when a system
+	 * throws. Two applications therefore render with their own tokens even
+	 * when they run in the same process. Widgets built outside a frame
+	 * still read the active theme, see docs/THEMING.md.
+	 *
+	 * @see getTheme
+	 * @see setTheme
+	 * @see ScopedActiveTheme
+	 *
 	 * @tparam DefaultSceneType The scene activated when the application
 	 * starts.
 	 * @tparam SceneTypes The other scenes of the application. Every scene
@@ -161,6 +178,63 @@ namespace guillaume
 		 * engine.
 		 */
 		virtual ~Application(void);
+
+		/**
+		 * @brief Get the theme the application's systems and widgets
+		 * resolve.
+		 *
+		 * The constructor copies the theme that was active at that moment.
+		 * While routine() runs, this theme is the active one: the free
+		 * accessors (getActiveColor, getTypeToken, ...) resolve it, then
+		 * the previous active theme is restored. Changing the active theme
+		 * outside a frame (setActiveTheme) does not change this one.
+		 * @return The application's theme, read-only.
+		 */
+		const Theme &getTheme(void) const;
+
+		/**
+		 * @brief Get the application's theme, to change its tokens in
+		 * place.
+		 *
+		 * The systems and widgets that resolve a token on their next
+		 * update see the change; the ones already built keep the values
+		 * they resolved until then.
+		 * @return The application's theme.
+		 */
+		Theme &getTheme(void);
+
+		/**
+		 * @brief Replace the application's theme by a copy of another one.
+		 *
+		 * Only this application changes; the process-wide active theme and
+		 * the other applications are untouched. Prefer setting the theme
+		 * before the first routine() so the widgets built in
+		 * `DefaultSceneType::onEnter` use it.
+		 * @param theme The theme to copy in. Later changes to `theme` have
+		 * no effect on the application's theme.
+		 */
+		void setTheme(const Theme &theme);
+
+		/**
+		 * @brief Get which of the six schemes of the application's theme is
+		 * in use.
+		 * @return The scheme role selected by setSchemeRole().
+		 */
+		ThemeSchemeRole getSchemeRole(void) const;
+
+		/**
+		 * @brief Choose which of the six schemes of the application's theme
+		 * is in use, for instance to switch between light and dark.
+		 *
+		 * The constructor copies the scheme that was active at that moment
+		 * (getActiveSchemeRole()). Only this application changes; the
+		 * process-wide selection and the other applications are untouched.
+		 * @param role The scheme to use.
+		 * @throws std::out_of_range When @p role is `ThemeSchemeRole::Count`
+		 * or any other value that is not a scheme; the selection is
+		 * unchanged.
+		 */
+		void setSchemeRole(ThemeSchemeRole role);
 
 		/**
 		 * @brief Run one frame.
@@ -238,6 +312,9 @@ namespace guillaume
 											   ///< traveler
 		std::shared_ptr<utility::RessourceProvider>
 			_ressourceProvider;	   ///< Access to fonts, images and meshes
+		Theme _theme;			   ///< Tokens the running frame resolves
+		ThemeSchemeRole
+			_schemeRole;	///< Which of the theme's schemes is in use
 	};
 
 }	 // namespace guillaume

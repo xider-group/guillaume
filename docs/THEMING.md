@@ -26,20 +26,46 @@ setActiveScheme(ThemeSchemeRole::Dark);
 auto surface = getActiveColor(SchemeColorRole::Surface);
 ```
 
-## Replacing the theme
+## The theme of an application
 
-Every accessor below reads `getActiveTheme()`, which starts as a copy of
-`defaultTheme`. To ship your own tokens, copy a theme, change it and activate
-it before building a scene:
+Every accessor below reads `getActiveTheme()`. The theme belongs to the
+application: the constructor copies the theme that is active at that moment,
+`Application::getTheme()` returns it and `Application::setTheme()` replaces it.
+To ship your own tokens, copy a theme, change it and activate it before
+building the application:
 
 ```cpp
 Theme custom = defaultTheme;
 custom.getShapes().setRoundness(8.0f);
 setActiveTheme(custom);
+
+Application<HomeScene> app(resources, std::move(engine));  // app owns a copy
+app.getTheme().getShapes().setRoundness(2.0f);  // only this app
 ```
 
-The active theme is process-wide: there is one per application, not one per
-scene.
+A theme is not shared between applications. While `Application::routine()` runs,
+it installs its theme with `ScopedActiveTheme`: inside the frame
+`getActiveTheme()`, `getActiveColor()`, `getTypeToken()`, `getShapeRadius()` and
+the other accessors resolve the application's tokens. When the frame ends the
+previous active theme is restored, even when a system throws. Two applications
+therefore render with their own themes in the same process, and changing the
+active theme after an application is built does not change that application.
+
+The color scheme follows the same model. `setActiveScheme()` chooses one of the
+six schemes of the theme; each application remembers the one active at
+construction and changes only its own with `Application::setSchemeRole()`.
+
+Limits of the isolation:
+
+- Outside a frame, the accessors read the process-wide fallback theme (and
+  scheme), which is what `setActiveTheme()` / `setActiveScheme()` replace
+  there. A new application and standalone widgets copy or resolve that
+  fallback, so set it before building them.
+- Tokens are resolved when an entity is built or restyled: an entity built
+  before a theme change keeps its values until its system runs again.
+- The active view is per thread, so two applications driving frames on two
+  threads see their own theme. The fallback is process-wide: set it before
+  starting those threads.
 
 ## Typescale (`guillaume/theme/typescale.hpp`)
 
