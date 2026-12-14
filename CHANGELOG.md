@@ -9,6 +9,16 @@ Versions follow the calendar scheme described in
 
 ## [Unreleased]
 
+### Fixed
+
+- The evan example shaders are rebuilt from evan's current GLSL sources, now
+  kept in `examples/evan/assets/shaders/src/` with the compile command and the
+  evan revision. `mesh.vert` consumes the per-instance model matrix (locations
+  3 to 6), so a mesh honours `Engine::setObjectTransform` instead of being
+  drawn untransformed. The vertex shaders also consume every attribute of
+  evan's vertex input state, which removes the validation-layer warnings about
+  attributes not consumed by the vertex shader.
+
 ## [2026.7.1] - 2026-12-06
 
 ## [2026.7.0] - 2026-12-06
