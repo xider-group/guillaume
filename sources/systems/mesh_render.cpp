@@ -158,6 +158,14 @@ namespace guillaume::systems
 			std::move(meshes),
 			texturePath.empty() ? "default_material" : "image_" + texturePath);
 
+		// A model whose meshes have no vertex (an empty or unreadable file)
+		// would create a zero-size vertex buffer in the engine. Submit
+		// nothing instead; the handle is left unused and cleanup() removes
+		// the object a previous frame drew.
+		if (!hasGeometry(*renderable)) {
+			return;
+		}
+
 		RenderHandle *handle = find(entityIdentifier);
 		if (handle == nullptr) {
 			size_t objectId = _engine.createObject(renderable);

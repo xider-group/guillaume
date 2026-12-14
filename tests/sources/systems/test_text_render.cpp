@@ -297,3 +297,70 @@ TEST_F(TextRenderFixture, BakesWorldSpaceGlyphsWithIdentityPose)
 	EXPECT_NEAR(maxY, anchor[1], 1e-3f);
 	EXPECT_GT(maxX, anchor[0]);
 }
+
+TEST_F(TextRenderFixture, SkipsEmptyContent)
+{
+	componentRegistry
+		.getComponent<guillaume::components::Text>(entityIdentifier)
+		.setContent("");
+
+	textRenderSystem.prepare();
+	textRenderSystem.update(entityIdentifier);
+	textRenderSystem.cleanup();
+
+	// A text with no glyph builds a vertexless mesh: nothing is uploaded, so
+	// the engine never creates a zero-size vertex buffer.
+	EXPECT_EQ(enginePtr->createObjectCallCount, 0);
+	EXPECT_EQ(enginePtr->updateObjectCallCount, 0);
+	EXPECT_EQ(textRenderSystem.size(), 0);
+}
+
+TEST_F(TextRenderFixture, RemovesRenderObjectWhenContentBecomesEmpty)
+{
+	textRenderSystem.prepare();
+	textRenderSystem.update(entityIdentifier);
+	textRenderSystem.cleanup();
+	ASSERT_EQ(enginePtr->createObjectCallCount, 1);
+
+	componentRegistry
+		.getComponent<guillaume::components::Text>(entityIdentifier)
+		.setContent("");
+
+	// The entity draws nothing this frame, so it is not marked used and
+	// cleanup() drops the object the previous frame drew.
+	textRenderSystem.prepare();
+	textRenderSystem.update(entityIdentifier);
+	textRenderSystem.cleanup();
+
+	EXPECT_EQ(enginePtr->updateObjectCallCount, 0);
+	EXPECT_EQ(enginePtr->removeObjectCallCount, 1);
+	EXPECT_EQ(enginePtr->lastRemovedObject, 1);
+	EXPECT_EQ(textRenderSystem.size(), 0);
+}
+
+TEST_F(TextRenderFixture, RecreatesRenderObjectWhenContentReturns)
+{
+	textRenderSystem.prepare();
+	textRenderSystem.update(entityIdentifier);
+	textRenderSystem.cleanup();
+
+	componentRegistry
+		.getComponent<guillaume::components::Text>(entityIdentifier)
+		.setContent("");
+	textRenderSystem.prepare();
+	textRenderSystem.update(entityIdentifier);
+	textRenderSystem.cleanup();
+	ASSERT_EQ(enginePtr->removeObjectCallCount, 1);
+
+	componentRegistry
+		.getComponent<guillaume::components::Text>(entityIdentifier)
+		.setContent("Back again");
+	textRenderSystem.prepare();
+	textRenderSystem.update(entityIdentifier);
+	textRenderSystem.cleanup();
+
+	EXPECT_EQ(enginePtr->createObjectCallCount, 2);
+	EXPECT_EQ(enginePtr->removeObjectCallCount, 1);
+	EXPECT_EQ(textRenderSystem.size(), 1);
+	EXPECT_EQ(renderableText(enginePtr->lastCreated()), "Back again");
+}

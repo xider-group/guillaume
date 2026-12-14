@@ -115,6 +115,12 @@ namespace guillaume::systems
 		getLogger().debug() << "Rendering glyph '" << glyphComponent.getName()
 							<< "' for entity " << entityIdentifier;
 
+		// No name means the widget owns an icon slot but shows no icon:
+		// there is nothing to lay out.
+		if (glyphComponent.getName().empty()) {
+			return;
+		}
+
 		// The code point table can be missing (asset not found); fall back
 		// to the placeholder glyph instead of dereferencing a null table.
 		uint32_t glyphCode =
@@ -131,6 +137,15 @@ namespace guillaume::systems
 			colorComponent.getColor(),
 			utility::graphic::CodePoints::toUtf8(glyphCode),
 			glyphComponent.getFontSize(), _defaultFontPath);
+
+		// The font may have no outline for this code point (the space glyph,
+		// or the '?' placeholder in the icon font): the mesh is then
+		// vertexless. Submit nothing, so the engine never creates a zero-size
+		// vertex buffer; the handle is left unused and cleanup() removes the
+		// object a previous frame drew.
+		if (!hasGeometry(*renderable)) {
+			return;
+		}
 
 		RenderHandle *handle = find(entityIdentifier);
 		if (handle == nullptr) {

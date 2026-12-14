@@ -25,6 +25,7 @@
 #include <map>
 #include <memory>
 
+#include <utility/graphic/mesh.hpp>
 #include <utility/graphic/renderable.hpp>
 
 #include <utility/engine.hpp>
@@ -107,6 +108,26 @@ namespace guillaume::systems
 		 * refers to.
 		 */
 		~RenderHandleMap(void) = default;
+
+		/**
+		 * @brief Tell whether a renderable has geometry the engine can draw.
+		 *
+		 * A renderable with no mesh, or with only meshes that have no
+		 * vertex, draws nothing. Uploading it makes some backends create a
+		 * zero-size vertex buffer and warn on every later update, so the
+		 * render systems skip it instead of creating an engine object.
+		 * @param renderable The renderable about to be uploaded.
+		 * @return `true` when at least one mesh has a vertex.
+		 */
+		static bool hasGeometry(const utility::graphic::Renderable &renderable)
+		{
+			for (const auto &mesh: renderable.getMeshes()) {
+				if (mesh != nullptr && !mesh->getVertices().empty()) {
+					return true;
+				}
+			}
+			return false;
+		}
 
 		/**
 		 * @brief Clear the `used` flag of every handle. Call it from the
