@@ -146,6 +146,76 @@ namespace guillaume::entities::tests
 		EXPECT_EQ(enginePtr->countCreated<guillaume::MeshRenderable>(), 1);
 	}
 
+	TEST_F(TestImage, ImageRenderSkipsUploadWhenNothingChanged)
+	{
+		auto engineMock = std::make_unique<guillaume::tests::EngineMock>();
+		guillaume::tests::EngineMock *enginePtr = engineMock.get();
+		std::unique_ptr<utility::Engine> engine = std::move(engineMock);
+
+		guillaume::tests::FakeSystemIO systemIo;
+		systemIo.addFileFromDisk("texture.png", DEFAULT_TEXTURE_ASSET);
+		auto ressourceProvider =
+			std::make_shared<utility::RessourceProvider>(systemIo);
+
+		guillaume::systems::ImageRender imageRender(ressourceProvider, *engine);
+
+		ecs::ComponentRegistry registry;
+		auto image = entities::Image::create(registry, "texture.png");
+		registry.getComponent<components::Bound>(image->getIdentifier())
+			.setWidth(64)
+			.setHeight(64);
+
+		const auto identifier = image->getIdentifier();
+		imageRender.bindComponentRegistry(registry);
+		imageRender.update(identifier);
+		registry.resetChangedFlags();
+		imageRender.update(identifier);
+
+		EXPECT_EQ(enginePtr->createObjectCallCount, 1);
+		EXPECT_EQ(enginePtr->updateObjectCallCount, 0);
+
+		// The unchanged update still marks the object used, so a full frame
+		// around it keeps the handle.
+		imageRender.prepare();
+		imageRender.update(identifier);
+		imageRender.cleanup();
+
+		EXPECT_EQ(enginePtr->removeObjectCallCount, 0);
+		EXPECT_EQ(imageRender.size(), 1u);
+		imageRender.unbindComponentRegistry();
+	}
+
+	TEST_F(TestImage, ImageRenderChangeAfterResetUploadsAgain)
+	{
+		auto engineMock = std::make_unique<guillaume::tests::EngineMock>();
+		guillaume::tests::EngineMock *enginePtr = engineMock.get();
+		std::unique_ptr<utility::Engine> engine = std::move(engineMock);
+
+		guillaume::tests::FakeSystemIO systemIo;
+		systemIo.addFileFromDisk("texture.png", DEFAULT_TEXTURE_ASSET);
+		auto ressourceProvider =
+			std::make_shared<utility::RessourceProvider>(systemIo);
+
+		guillaume::systems::ImageRender imageRender(ressourceProvider, *engine);
+
+		ecs::ComponentRegistry registry;
+		auto image = entities::Image::create(registry, "texture.png");
+		const auto identifier = image->getIdentifier();
+		registry.getComponent<components::Bound>(identifier)
+			.setWidth(64)
+			.setHeight(64);
+
+		imageRender.bindComponentRegistry(registry);
+		imageRender.update(identifier);
+		registry.resetChangedFlags();
+		registry.getComponent<components::Bound>(identifier).setWidth(128);
+		imageRender.update(identifier);
+
+		EXPECT_EQ(enginePtr->createObjectCallCount, 1);
+		EXPECT_EQ(enginePtr->updateObjectCallCount, 1);
+		imageRender.unbindComponentRegistry();
+	}
+
 	TEST_F(TestImage, ImageRenderQuadFollowsTheOrientation)
 	{
 		auto engineMock = std::make_unique<guillaume::tests::EngineMock>();

@@ -43,7 +43,9 @@ namespace guillaume::systems
 	 * Runs in the Render phase on entities with Transform, Bound and
 	 * StyleState. It writes no component. An entity gets a ring only while
 	 * components::StyleState::isFocused is true; the ring is removed on the
-	 * first frame the flag is false.
+	 * first frame the flag is false. The object is rebuilt and uploaded only
+	 * when a component of the entity changed since the last frame; an
+	 * unchanged entity keeps its object without a new upload.
 	 *
 	 * The ring is `theme::FocusRing::Width` dp thick and starts
 	 * `theme::FocusRing::Offset` dp outside the bound, in the Secondary color
@@ -94,6 +96,10 @@ namespace guillaume::systems
 		/**
 		 * @brief Draw the ring of one entity if it is focused, creating the
 		 * engine object on the first frame and updating it afterwards.
+		 *
+		 * An entity that is still focused and whose components did not
+		 * change since the last upload is skipped: the object kept from the
+		 * previous frame is still correct.
 		 * @param entityIdentifier The entity to consider. It is skipped when
 		 * it is not focused, and skipped with a log message when one of the
 		 * three components is missing.

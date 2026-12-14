@@ -23,12 +23,15 @@
 #include "entities/test_mesh.hpp"
 
 #include <memory>
+#include <cstddef>
+#include <map>
 #include <string>
 
 #include <utility/ressource_provider.hpp>
 
 #include "guillaume/components/bound.hpp"
 #include "guillaume/components/mesh.hpp"
+#include "guillaume/components/transform.hpp"
 #include "guillaume/ecs/component_registry.hpp"
 #include "guillaume/ecs/entity_registry_container.hpp"
 #include "guillaume/ecs/level_order_traveler.hpp"
@@ -60,6 +63,26 @@ namespace guillaume::entities::tests
 		 * @brief Default texture path a loaded model refers to.
 		 */
 		const std::string MODEL_TEXTURE_PATH = "textures/default_texture.png";
+
+		/**
+		 * @brief SystemIO test double that counts the assets it is asked for.
+		 *
+		 * A model file is read at most once per path because the provider
+		 * caches it, so the count shows whether the render system asked for
+		 * the model again.
+		 */
+		class CountingSystemIO: public guillaume::tests::FakeSystemIO
+		{
+			public:
+			std::map<std::string, std::size_t>
+				addCallCounts;	  ///< Loads requested per path
+
+			std::shared_ptr<utility::File> add(const std::string &path) override
+			{
+				++addCallCounts[path];
+				return guillaume::tests::FakeSystemIO::add(path);
+			}
+		};
 
 	}	 // namespace
 
@@ -197,6 +220,87 @@ namespace guillaume::entities::tests
 		modelRender.update(model->getIdentifier());
 
 		EXPECT_EQ(enginePtr->createObjectCallCount, 0);
+	}
+
+	TEST_F(TestMesh, MeshRenderSkipsUnchangedEntity)
+	{
+		auto engineMock = std::make_unique<guillaume::tests::EngineMock>();
+		guillaume::tests::EngineMock *enginePtr = engineMock.get();
+		std::unique_ptr<utility::Engine> engine = std::move(engineMock);
+
+		CountingSystemIO systemIo;
+		systemIo.addFileFromDisk("teapot.obj", DEFAULT_MODEL_ASSET);
+		systemIo.addFileFromDisk(MODEL_TEXTURE_PATH, DEFAULT_TEXTURE_ASSET);
+		auto ressourceProvider =
+			std::make_shared<utility::RessourceProvider>(systemIo);
+
+		guillaume::systems::MeshRender modelRender(ressourceProvider, *engine);
+
+		ecs::ComponentRegistry registry;
+		auto model			  = entities::Mesh::create(registry, "teapot.obj");
+		const auto identifier = model->getIdentifier();
+
+		modelRender.bindComponentRegistry(registry);
+		modelRender.update(identifier);
+
+		ASSERT_EQ(enginePtr->createObjectCallCount, 1);
+		ASSERT_EQ(enginePtr->countCreated<guillaume::MeshRenderable>(), 1);
+		const std::size_t meshLoads = systemIo.addCallCounts["teapot.obj"];
+		ASSERT_EQ(meshLoads, 1u);
+
+		registry.resetChangedFlags();
+		modelRender.update(identifier);
+
+		// Nothing changed: the model was not loaded again, no new
+		// MeshRenderable was built and no object was uploaded.
+		EXPECT_EQ(enginePtr->createObjectCallCount, 1);
+		EXPECT_EQ(enginePtr->countCreated<guillaume::MeshRenderable>(), 1);
+		EXPECT_EQ(enginePtr->updateObjectCallCount, 0);
+		EXPECT_TRUE(enginePtr->updatedObjects.empty());
+		EXPECT_EQ(systemIo.addCallCounts["teapot.obj"], meshLoads);
+
+		// The unchanged update still marks the object used, so a full frame
+		// around it keeps the handle.
+		modelRender.prepare();
+		modelRender.update(identifier);
+		modelRender.cleanup();
+
+		EXPECT_EQ(enginePtr->removeObjectCallCount, 0);
+		EXPECT_EQ(modelRender.size(), 1u);
+		modelRender.unbindComponentRegistry();
+	}
+
+	TEST_F(TestMesh, MeshRenderChangeAfterResetUploadsAgain)
+	{
+		auto engineMock = std::make_unique<guillaume::tests::EngineMock>();
+		guillaume::tests::EngineMock *enginePtr = engineMock.get();
+		std::unique_ptr<utility::Engine> engine = std::move(engineMock);
+
+		guillaume::tests::FakeSystemIO systemIo;
+		systemIo.addFileFromDisk("teapot.obj", DEFAULT_MODEL_ASSET);
+		systemIo.addFileFromDisk(MODEL_TEXTURE_PATH, DEFAULT_TEXTURE_ASSET);
+		auto ressourceProvider =
+			std::make_shared<utility::RessourceProvider>(systemIo);
+
+		guillaume::systems::MeshRender modelRender(ressourceProvider, *engine);
+
+		ecs::ComponentRegistry registry;
+		auto model			  = entities::Mesh::create(registry, "teapot.obj");
+		const auto identifier = model->getIdentifier();
+
+		modelRender.bindComponentRegistry(registry);
+		modelRender.update(identifier);
+		registry.resetChangedFlags();
+		registry.getComponent<components::Transform>(identifier)
+			.setPose(utility::graphic::PoseF(
+				utility::graphic::PositionF(10.0f, 20.0f, 0.0f),
+				utility::graphic::OrientationF()));
+		modelRender.update(identifier);
+
+		EXPECT_EQ(enginePtr->createObjectCallCount, 1);
+		EXPECT_EQ(enginePtr->updateObjectCallCount, 1);
+		EXPECT_EQ(enginePtr->countCreated<guillaume::MeshRenderable>(), 1);
+		modelRender.unbindComponentRegistry();
 	}
 
 }	 // namespace guillaume::entities::tests

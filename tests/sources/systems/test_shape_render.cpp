@@ -55,6 +55,41 @@ namespace guillaume::systems::tests
 		EXPECT_EQ(_engineMock->updateObjectCallCount, 1u);
 	}
 
+	TEST_F(TestShapeRender, RingSkipsUploadWhenNothingChanged)
+	{
+		const auto entity = createShapeEntity<components::Ring>();
+
+		_ringSystem->update(entity);
+		_componentRegistry.resetChangedFlags();
+		_ringSystem->update(entity);
+
+		EXPECT_EQ(_engineMock->createObjectCallCount, 1u);
+		EXPECT_EQ(_engineMock->updateObjectCallCount, 0u);
+
+		// The unchanged update still marks the object used, so a full frame
+		// around it keeps the handle.
+		_ringSystem->prepare();
+		_ringSystem->update(entity);
+		_ringSystem->cleanup();
+
+		EXPECT_EQ(_engineMock->removeObjectCallCount, 0u);
+		EXPECT_EQ(_ringSystem->size(), 1u);
+	}
+
+	TEST_F(TestShapeRender, RingChangeAfterResetUploadsAgain)
+	{
+		const auto entity = createShapeEntity<components::Ring>();
+
+		_ringSystem->update(entity);
+		_componentRegistry.resetChangedFlags();
+		_componentRegistry.getComponent<components::Ring>(entity).setThickness(
+			12.0f);
+		_ringSystem->update(entity);
+
+		EXPECT_EQ(_engineMock->createObjectCallCount, 1u);
+		EXPECT_EQ(_engineMock->updateObjectCallCount, 1u);
+	}
+
 	TEST_F(TestShapeRender, RingThicknessChangeUpdatesMesh)
 	{
 		const auto entity = createShapeEntity<components::Ring>();
@@ -109,6 +144,39 @@ namespace guillaume::systems::tests
 		EXPECT_EQ(_engineMock->updateObjectCallCount, 1u);
 	}
 
+	TEST_F(TestShapeRender, ArcSkipsUploadWhenNothingChanged)
+	{
+		const auto entity = createShapeEntity<components::Arc>();
+
+		_arcSystem->update(entity);
+		_componentRegistry.resetChangedFlags();
+		_arcSystem->update(entity);
+
+		EXPECT_EQ(_engineMock->createObjectCallCount, 1u);
+		EXPECT_EQ(_engineMock->updateObjectCallCount, 0u);
+
+		_arcSystem->prepare();
+		_arcSystem->update(entity);
+		_arcSystem->cleanup();
+
+		EXPECT_EQ(_engineMock->removeObjectCallCount, 0u);
+		EXPECT_EQ(_arcSystem->size(), 1u);
+	}
+
+	TEST_F(TestShapeRender, ArcChangeAfterResetUploadsAgain)
+	{
+		const auto entity = createShapeEntity<components::Arc>();
+
+		_arcSystem->update(entity);
+		_componentRegistry.resetChangedFlags();
+		_componentRegistry.getComponent<components::Arc>(entity).setSweepAngle(
+			2.0f);
+		_arcSystem->update(entity);
+
+		EXPECT_EQ(_engineMock->createObjectCallCount, 1u);
+		EXPECT_EQ(_engineMock->updateObjectCallCount, 1u);
+	}
+
 	TEST_F(TestShapeRender, ArcSweepChangeUpdatesMesh)
 	{
 		const auto entity = createShapeEntity<components::Arc>();
@@ -157,6 +225,39 @@ namespace guillaume::systems::tests
 		const auto entity = createShapeEntity<components::Line>();
 
 		_lineSystem->update(entity);
+		_lineSystem->update(entity);
+
+		EXPECT_EQ(_engineMock->createObjectCallCount, 1u);
+		EXPECT_EQ(_engineMock->updateObjectCallCount, 1u);
+	}
+
+	TEST_F(TestShapeRender, LineSkipsUploadWhenNothingChanged)
+	{
+		const auto entity = createShapeEntity<components::Line>();
+
+		_lineSystem->update(entity);
+		_componentRegistry.resetChangedFlags();
+		_lineSystem->update(entity);
+
+		EXPECT_EQ(_engineMock->createObjectCallCount, 1u);
+		EXPECT_EQ(_engineMock->updateObjectCallCount, 0u);
+
+		_lineSystem->prepare();
+		_lineSystem->update(entity);
+		_lineSystem->cleanup();
+
+		EXPECT_EQ(_engineMock->removeObjectCallCount, 0u);
+		EXPECT_EQ(_lineSystem->size(), 1u);
+	}
+
+	TEST_F(TestShapeRender, LineChangeAfterResetUploadsAgain)
+	{
+		const auto entity = createShapeEntity<components::Line>();
+
+		_lineSystem->update(entity);
+		_componentRegistry.resetChangedFlags();
+		_componentRegistry.getComponent<components::Line>(entity).setThickness(
+			4.0f);
 		_lineSystem->update(entity);
 
 		EXPECT_EQ(_engineMock->createObjectCallCount, 1u);
