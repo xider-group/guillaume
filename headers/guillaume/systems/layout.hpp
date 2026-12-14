@@ -44,7 +44,9 @@ namespace guillaume::systems
 	 *   its components::Transform, and the components::Bound of each child.
 	 * - Writes: the position of each child's components::Transform, and the
 	 *   container's components::Bound (the fixed size when one is set,
-	 *   otherwise the size of the content plus the padding).
+	 *   otherwise the size of the content plus the padding). A child that
+	 *   draws itself inside its slot (a components::Divider) instead
+	 *   receives the slot in its own component and keeps its Transform.
 	 *
 	 * The children arranged are the ones listed in
 	 * components::Layout::getChildren, in that order. A child of the entity
@@ -75,6 +77,12 @@ namespace guillaume::systems
 	 *   frame.
 	 * - The container's Bound is overwritten every frame: set a fixed width
 	 *   or height on components::Layout to impose a size.
+	 * - A components::Divider is arranged like any other child, but its
+	 *   Transform is not written here: the slot resolved for it goes to its
+	 *   components::Divider origin pose, and systems::Divider draws the
+	 *   line inset from the leading end. Register systems::Divider after
+	 *   this one (and after the widget systems that arrange children), or
+	 *   the divider reads the slot of a frame late.
 	 * - Children are offset along the right and up axes of the container's
 	 *   orientation, and lifted along its forward axis, so a rotated
 	 *   container lays its children out in its own plane. The orientation

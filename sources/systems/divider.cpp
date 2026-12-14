@@ -43,7 +43,7 @@ namespace guillaume::systems
 	Divider::Divider(void)
 		: ecs::SystemFiller<components::Divider, components::Transform,
 							components::Bound, components::Color,
-							components::Line>(ecs::Phase::Measure)
+							components::Line>(ecs::Phase::Layout)
 	{
 	}
 
@@ -57,13 +57,6 @@ namespace guillaume::systems
 
 		const float leading	 = divider.getLeadingInset();
 		const float trailing = divider.getTrailingInset();
-
-		// Something else moved the entity: adopt the new position. The
-		// Transform holds the origin shifted by the leading inset, so shift
-		// it back to recover the origin.
-		if (transform.getPose() != divider.getAppliedPose()) {
-			divider.setOriginPose(shifted(transform.getPose(), -leading));
-		}
 
 		const auto pose = shifted(divider.getOriginPose(), leading);
 		transform.setPose(pose);
@@ -90,6 +83,11 @@ namespace guillaume::systems
 			return;
 		}
 
+		// The origin pose is the slot the layout resolved this frame for a
+		// divider it arranges (systems::Layout does not write the
+		// Transform of a divider), or the pose its owner gave it. Applying
+		// from it, and never from the Transform written here, keeps the
+		// inset from compounding from one frame to the next.
 		apply(getComponentRegistry(), entityIdentifier);
 	}
 }	 // namespace guillaume::systems

@@ -48,8 +48,8 @@ namespace guillaume::entities
 	 * Divider is a leaf widget: it has no children. Its state lives in
 	 * components::Divider (variant, length, thickness, inset, color, origin
 	 * pose); systems::Divider turns it into the entity's Transform, Bound,
-	 * Line and Color each frame, in the Measure phase, and
-	 * systems::LineRender draws the stroke. The class itself holds no
+	 * Line and Color each frame, in the Layout phase after systems::Layout,
+	 * and systems::LineRender draws the stroke. The class itself holds no
 	 * field: its setters write the component and run systems::Divider at
 	 * once.
 	 *
@@ -75,9 +75,10 @@ namespace guillaume::entities
 	 *   every frame from components::Divider: change them with the setters
 	 *   of this class, not by writing those components.
 	 * - The Transform pose is the origin pose shifted by the leading
-	 *   inset. When something else moves the entity (a parent layout for
-	 *   example), the system takes the new position as the drawn start of
-	 *   the line and recomputes the origin from it.
+	 *   inset, and systems::Divider is its only writer. A divider inside a
+	 *   components::Layout is placed at the slot its parent resolves; a
+	 *   divider outside one is drawn from the pose its builder was given,
+	 *   or from components::Divider::setOriginPose().
 	 *
 	 * @see components::Divider, systems::Divider, systems::LineRender
 	 */

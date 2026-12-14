@@ -36,10 +36,10 @@ namespace guillaume::components
 	 *
 	 * Role in the frame:
 	 * - entities::Divider writes the configuration.
-	 * - systems::Divider (Measure phase) reads it and writes the entity's
-	 *   Transform (the origin pose shifted right by the leading inset),
-	 *   Bound (the length minus the insets, by the thickness), Line and
-	 *   Color.
+	 * - systems::Divider (Layout phase, after systems::Layout) reads it and
+	 *   is the only writer of the entity's Transform (the slot the layout
+	 *   resolved, moved right by the leading inset), Bound (the length minus
+	 *   the insets, by the thickness), Line and Color.
 	 *
 	 * @code
 	 * registry.getComponent<components::Divider>(identifier)
@@ -50,8 +50,10 @@ namespace guillaume::components
 	 *
 	 * Watch out: the Transform, Bound, Line thickness and Color of the
 	 * entity are overwritten every frame from this component, so change the
-	 * divider here. Moving the entity through its Transform is supported:
-	 * the system notices the move and adopts it as the new origin pose.
+	 * divider here. Inside a components::Layout the origin pose is the slot
+	 * the parent layout resolved, refreshed every frame; a divider no
+	 * layout arranges is drawn from the pose set here with
+	 * setOriginPose().
 	 *
 	 * @see systems::Divider, components::Line
 	 */
@@ -163,7 +165,8 @@ namespace guillaume::components
 		Divider &setColor(const utility::graphic::Color32Bit &color);
 
 		/**
-		 * @brief Get the pose of the divider before the leading inset.
+		 * @brief Get the pose of the divider before the leading inset:
+		 * the slot a parent layout resolved, or the pose its owner set.
 		 * @return The pose of the left end of a full-width divider.
 		 */
 		const utility::graphic::PoseF &getOriginPose(void) const;
@@ -174,6 +177,10 @@ namespace guillaume::components
 		 * The system writes this pose, shifted right by the leading inset,
 		 * to the Transform. Marks the component changed when the pose
 		 * differs.
+		 *
+		 * Inside a components::Layout the parent owns the slot: the system
+		 * refreshes this pose from the placement of every pass, so a value
+		 * set here only holds until the next one.
 		 * @param pose The pose of the left end of the full-width divider.
 		 * @return This component, for chaining.
 		 */
@@ -181,15 +188,15 @@ namespace guillaume::components
 
 		/**
 		 * @brief Get the pose systems::Divider last wrote to the Transform.
-		 * @return The applied pose.
+		 * @return The drawn pose: the origin pose plus the leading inset.
 		 */
 		const utility::graphic::PoseF &getAppliedPose(void) const;
 
 		/**
 		 * @brief Record the pose written to the Transform.
 		 *
-		 * Bookkeeping of systems::Divider: when the Transform differs from
-		 * it, something else moved the entity. It does not mark the
+		 * Bookkeeping of systems::Divider, for inspection: it holds the
+		 * drawn pose, origin plus leading inset. It does not mark the
 		 * component changed.
 		 * @param pose The applied pose.
 		 * @return This component, for chaining.
@@ -217,7 +224,7 @@ namespace guillaume::components
 		float _inset { 16.0f };						///< End inset, in dp.
 		utility::graphic::Color32Bit _color {};		///< Stroke color.
 		utility::graphic::PoseF _originPose {};		///< Pose before inset.
-		utility::graphic::PoseF _appliedPose {};	///< Last pose written.
+		utility::graphic::PoseF _appliedPose {};	///< Drawn pose written.
 	};
 
 }	 // namespace guillaume::components

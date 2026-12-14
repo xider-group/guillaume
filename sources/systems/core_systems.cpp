@@ -158,7 +158,6 @@ namespace guillaume::systems
 			std::make_unique<systems::ElevationRender>(engine));
 		systemRegistry.registerNewSystem(
 			std::make_unique<systems::ScrimRender>(engine));
-		systemRegistry.registerNewSystem(std::make_unique<systems::Divider>());
 		systemRegistry.registerNewSystem(std::make_unique<systems::Backdrop>());
 		systemRegistry.registerNewSystem(std::make_unique<systems::Layout>());
 		// Widget systems place children the Layout system does not arrange,
@@ -206,6 +205,10 @@ namespace guillaume::systems
 			std::make_unique<systems::NavigationDrawerDestination>());
 		systemRegistry.registerNewSystem(
 			std::make_unique<systems::NavigationDrawer>());
+		// A divider applies its insets to the pose its layout resolved:
+		// keep it after every system that arranges children, and before
+		// Clip, which reads the pose it draws.
+		systemRegistry.registerNewSystem(std::make_unique<systems::Divider>());
 		// Clip reads the Transform and Bound the systems above resolve in
 		// the Layout phase: keep it after the last of them.
 		systemRegistry.registerNewSystem(
