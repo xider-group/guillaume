@@ -7,6 +7,11 @@
 #   cmake -S tests/package_consumer -B build/package_consumer \
 #       -DCMAKE_PREFIX_PATH=<prefix>
 #   cmake --build build/package_consumer
+#
+# The configure currently fails in the installed utilityConfig.cmake, which
+# requires a glm package that utility builds but never installs. See
+# https://github.com/xider-group/utility/issues/163 and the "Troubleshooting"
+# section of docs/GETTING_STARTED.md.
 cmake_minimum_required(VERSION 3.10)
 
 project(guillaume_package_consumer LANGUAGES CXX)
