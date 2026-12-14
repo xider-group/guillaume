@@ -59,6 +59,9 @@ namespace guillaume::components
 	 * @note The size of a child is never changed: a layout only moves its
 	 * children. A child without a Transform or a Bound, or equal to
 	 * ecs::Entity::InvalidIdentifier, is skipped.
+	 * @note When the container also has a components::Scrollable, its
+	 * content offset moves the children along the main axis after the
+	 * alignment.
 	 * @note The list of children is separate from the entity tree
 	 * (components::Hierarchy): only the listed children are arranged, in
 	 * the order of the list.

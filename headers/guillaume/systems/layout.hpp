@@ -79,10 +79,16 @@ namespace guillaume::systems
 	 *   orientation, and lifted along its forward axis, so a rotated
 	 *   container lays its children out in its own plane. The orientation
 	 *   of each child is left as it is.
+	 * - A container that also has a components::Scrollable has its
+	 *   children moved by the content offset of that component, after the
+	 *   alignment: content scrolled down or right moves its children up or
+	 *   left. Only the main axis of the layout is offset; the cross axis is
+	 *   left alone.
 	 * - The widget systems are registered after this one because they place
 	 *   their own children from the bounds resolved here.
 	 *
-	 * @see components::Layout, components::Hierarchy
+	 * @see components::Layout, components::Hierarchy,
+	 * components::Scrollable
 	 * @see systems::registerCoreSystems
 	 */
 	class Layout:
@@ -129,11 +135,13 @@ namespace guillaume::systems
 		 *
 		 * Children are placed one after the other along the axis of the
 		 * container's components::Layout, separated by its spacing and
-		 * inset by its padding, then aligned along both axes. Each child is
-		 * lifted `layer + ContentLayerOffset` layers in front of the
-		 * container. The container's components::Bound receives the fixed
-		 * size when one is set, otherwise the content size plus twice the
-		 * padding.
+		 * inset by its padding, then aligned along both axes. When the
+		 * container has a components::Scrollable, its content offset moves
+		 * them once the alignment is done, along the main axis only. Each
+		 * child is lifted `layer + ContentLayerOffset` layers in front of
+		 * the container. The container's components::Bound receives the
+		 * fixed size when one is set, otherwise the content size plus
+		 * twice the padding.
 		 *
 		 * @param registry The registry holding the components.
 		 * @param parentIdentifier The container. It must have Layout,
