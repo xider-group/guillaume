@@ -122,6 +122,7 @@ published to [GitHub Pages](https://etib-corp.github.io/guillaume).
 - [Threading Model](docs/THREADING_MODEL.md)
 - [Versioning & Support](docs/VERSIONING.md)
 - [Engine Coupling](docs/ENGINE_COUPLING.md)
+- [Touch Input](docs/TOUCH_INPUT.md)
 - [Migration Guide](docs/MIGRATION_GUIDE.md)
 - [Technical Choices](docs/TECHNICAL_CHOICES.md)
 - [Code Conventions](docs/CODE_CONVENTIONS.md)
