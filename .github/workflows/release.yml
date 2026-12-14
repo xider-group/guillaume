@@ -81,9 +81,28 @@ jobs:
           -Path "${{ github.workspace }}\install\*"
           -DestinationPath "${{ github.workspace }}\guillaume-${{ matrix.name }}.zip"
 
+      # A release published from an older tag, for example after running this
+      # workflow by hand on it, must not move the "Latest" badge backwards.
+      - name: Decide whether this tag is the newest one
+        id: latest
+        shell: bash
+        env:
+          # Passed through the environment, never interpolated into the
+          # script: the tag input is user-provided text.
+          TAG: ${{ inputs.tag || github.ref_name }}
+        run: |
+          newest="$(git ls-remote --tags --refs origin 'v*' \
+            | sed 's#.*refs/tags/##' | sort -rV | head -1)"
+          if [ "$TAG" = "$newest" ]; then
+            echo "makeLatest=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "makeLatest=false" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2.2.1
         with:
           tag_name: ${{ inputs.tag || github.ref_name }}
+          make_latest: ${{ steps.latest.outputs.makeLatest }}
           files: ${{ github.workspace }}/guillaume-${{ matrix.name }}.${{ matrix.archive }}
           generate_release_notes: true
