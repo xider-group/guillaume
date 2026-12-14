@@ -234,8 +234,8 @@ namespace guillaume::systems
 					   });
 	}
 
-	std::string Search::text(const ecs::ComponentRegistry &componentRegistry,
-							 const ecs::Entity::Identifier &entityIdentifier)
+	std::string Search::getText(const ecs::ComponentRegistry &componentRegistry,
+								const ecs::Entity::Identifier &entityIdentifier)
 	{
 		const auto &search = componentRegistry.getComponent<components::Search>(
 			entityIdentifier);
@@ -246,18 +246,17 @@ namespace guillaume::systems
 			return componentRegistry.getComponent<components::Text>(textEntity)
 				.getContent();
 		}
-		return search.getText();
+		return {};
 	}
 
 	void Search::setText(ecs::ComponentRegistry &componentRegistry,
 						 const ecs::Entity::Identifier &entityIdentifier,
 						 const std::string &text)
 	{
-		auto &search = componentRegistry.getComponent<components::Search>(
-			entityIdentifier);
-		const auto textEntity = search.getTextEntity();
+		const auto textEntity =
+			componentRegistry.getComponent<components::Search>(entityIdentifier)
+				.getTextEntity();
 
-		search.setText(text);
 		if (isValid(textEntity)
 			&& componentRegistry.hasComponent<components::Text>(textEntity)) {
 			componentRegistry.getComponent<components::Text>(textEntity)
@@ -333,11 +332,11 @@ namespace guillaume::systems
 		auto &search = componentRegistry.getComponent<components::Search>(
 			entityIdentifier);
 
-		// The query child is what the user types in: it is the source of
-		// the query as soon as it exists.
-		search.setText(text(componentRegistry, entityIdentifier));
+		// The query child is the one home of the query: read it, never
+		// copy it into the component.
+		const auto query = getText(componentRegistry, entityIdentifier);
 
-		const bool hasQuery		= !search.getText().empty();
+		const bool hasQuery		= !query.empty();
 		const bool loading		= search.isLoading();
 		const bool showClear	= hasQuery && !loading;
 		const bool showTrailing = !search.getTrailingGlyph().empty();

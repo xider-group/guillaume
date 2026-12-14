@@ -47,11 +47,12 @@ namespace guillaume::components
 	 * (components::Overlay of the same entity) and its elevation
 	 * (components::Elevation).
 	 *
-	 * Once the query child exists, the components::Text of that child is
-	 * where the user types, and systems::Search copies it back into this
-	 * component every frame. So change the query with
-	 * systems::Search::setText, which writes both; a value written with
-	 * setText() alone is overwritten on the next frame.
+	 * The query lives in one place: the components::Text of the query
+	 * child, which is where the user types. This component only remembers
+	 * that child's identifier; it keeps no copy. Read the query with
+	 * systems::Search::getText and change it with systems::Search::setText,
+	 * which read and write that text directly, so nothing is mirrored or
+	 * overwritten from one frame to the next.
 	 *
 	 * @see systems::Search, components::TextField, entities::Search
 	 */
@@ -92,7 +93,6 @@ namespace guillaume::components
 		private:
 		Variant _variant { Variant::SearchBar };		   ///< Field shape
 		std::string _placeholder {};					   ///< Placeholder text
-		std::string _text {};							   ///< Query text
 		std::string _iconGlyph { SearchGlyph };			   ///< Leading glyph
 		std::string _trailingGlyph {};					   ///< Trailing glyph
 		bool _loading { false };						   ///< Loading state
@@ -166,27 +166,6 @@ namespace guillaume::components
 		 * @return This component, for chaining.
 		 */
 		Search &setPlaceholder(const std::string &placeholder);
-
-		/**
-		 * @brief Get the query.
-		 *
-		 * Once the query child exists, its components::Text is what the
-		 * user edits; systems::Search copies it back here every frame.
-		 * @return The query as of the last pass of systems::Search.
-		 */
-		const std::string &getText(void) const noexcept;
-
-		/**
-		 * @brief Store the query.
-		 *
-		 * Once the query child exists this value is overwritten every
-		 * frame from that child; use systems::Search::setText to change
-		 * the query. Marks the component changed only when the text
-		 * differs.
-		 * @param text The new query.
-		 * @return This component, for chaining.
-		 */
-		Search &setText(const std::string &text);
 
 		/**
 		 * @brief Get the icon at the leading edge of the field.
@@ -314,7 +293,7 @@ namespace guillaume::components
 		/**
 		 * @brief Record the child the user types the query in.
 		 *
-		 * From then on its components::Text is the source of the query.
+		 * From then on its components::Text is the one home of the query.
 		 * Marks the component changed only when the identifier differs.
 		 * @param identifier The child's identifier.
 		 * @return This component, for chaining.
