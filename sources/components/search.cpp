@@ -46,16 +46,6 @@ namespace guillaume::components
 		return assign(_placeholder, placeholder);
 	}
 
-	const std::string &Search::getText(void) const noexcept
-	{
-		return _text;
-	}
-
-	Search &Search::setText(const std::string &text)
-	{
-		return assign(_text, text);
-	}
-
 	const std::string &Search::getIconGlyph(void) const noexcept
 	{
 		return _iconGlyph;

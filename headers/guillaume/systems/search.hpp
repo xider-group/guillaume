@@ -40,12 +40,12 @@ namespace guillaume::systems
 	 * - **Reads**: components::Search (variant, placeholder, glyphs,
 	 *   loading flag, child identifiers), the Text of the query child, the
 	 *   level of the field's components::Elevation and the active theme.
-	 * - **Writes** on the field: the query recorded in components::Search,
-	 *   components::Layout (a row, fixed height, child list, a default
-	 *   width when none is fixed), components::Line, components::Borders,
-	 *   components::Color, the flags of components::Overlay, the
-	 *   placeholder, label and floating state of components::TextField and
-	 *   the label of components::Accessibility.
+	 * - **Writes** on the field: components::Layout (a row, fixed height,
+	 *   child list, a default width when none is fixed),
+	 *   components::Line, components::Borders, components::Color, the flags
+	 *   of components::Overlay, the placeholder, label and floating state
+	 *   of components::TextField and the label of
+	 *   components::Accessibility.
 	 * - **Writes** on the children: the Glyph and Color of the icons, the
 	 *   Text and Color of the placeholder, and the enabled state of the
 	 *   clear and trailing icons. They are then placed through
@@ -59,9 +59,9 @@ namespace guillaume::systems
 	 * brings it back. The clear icon, in contrast, keeps its place in an
 	 * empty field: it is painted transparent and disabled.
 	 *
-	 * The query child is what the user types in. As soon as it exists, its
-	 * components::Text is the source of the query, and the copy in
-	 * components::Search is overwritten from it on every apply().
+	 * The query child is what the user types in. Its components::Text is
+	 * the one home of the query: apply() reads it every frame and keeps no
+	 * copy in components::Search, so an unchanged query causes no change.
 	 *
 	 * Whether the field is shown is the `visible` flag of its
 	 * components::Overlay. A search field is never modal; it closes on
@@ -170,22 +170,25 @@ namespace guillaume::systems
 
 		/**
 		 * @brief Get the query the field holds.
+		 *
+		 * The query has one home: the components::Text of the query child.
 		 * @param componentRegistry The registry holding the components.
 		 * @param entityIdentifier The search entity.
 		 * @return The content of the query child when it exists and has a
-		 * components::Text, otherwise the query recorded in
-		 * components::Search. Empty when nothing is typed.
+		 * components::Text, otherwise an empty string: a field without a
+		 * query child has nowhere to store a query.
 		 */
 		static std::string
-			text(const ecs::ComponentRegistry &componentRegistry,
-				 const ecs::Entity::Identifier &entityIdentifier);
+			getText(const ecs::ComponentRegistry &componentRegistry,
+					const ecs::Entity::Identifier &entityIdentifier);
 
 		/**
 		 * @brief Replace the query and restyle the field.
 		 *
-		 * Writes the query to components::Search and to the query child
-		 * when it exists, then calls apply() so the placeholder and the
-		 * clear icon follow. No handler is called.
+		 * Writes the components::Text of the query child, then calls
+		 * apply() so the placeholder and the clear icon follow. Does
+		 * nothing to the query when the child does not exist, since the
+		 * child is the only place it is stored. No handler is called.
 		 * @param componentRegistry The registry holding the components.
 		 * @param entityIdentifier The search entity.
 		 * @param text The new query; an empty string shows the placeholder

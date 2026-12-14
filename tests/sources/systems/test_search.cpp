@@ -122,7 +122,8 @@ namespace guillaume::systems::tests
 	{
 		guillaume::systems::Search::setText(_registry, _entity, "cats");
 
-		EXPECT_EQ(guillaume::systems::Search::text(_registry, _entity), "cats");
+		EXPECT_EQ(guillaume::systems::Search::getText(_registry, _entity),
+				  "cats");
 		EXPECT_EQ(_registry.getComponent<components::Text>(_query).getContent(),
 				  "cats");
 		EXPECT_EQ(laidOut(), (Ids { _icon, _query, _clear }));
@@ -137,22 +138,32 @@ namespace guillaume::systems::tests
 
 	TEST_F(TestSearchSystem, TypedQueryIsAdopted)
 	{
-		// The text-input systems edit the query child directly.
+		// The text-input systems edit the query child directly; the system
+		// reads the query there, with no copy in components::Search.
 		_registry.getComponent<components::Text>(_query).setContent("dog");
 		_system.update(_entity);
 
-		EXPECT_EQ(search().getText(), "dog");
+		EXPECT_EQ(guillaume::systems::Search::getText(_registry, _entity),
+				  "dog");
 		EXPECT_EQ(laidOut(), (Ids { _icon, _query, _clear }));
+		EXPECT_EQ(colorOf(_placeholder).getAlpha(), 0);
+		EXPECT_TRUE(
+			_registry.getComponent<components::StyleState>(_clear).isEnabled());
+		EXPECT_TRUE(_registry.getComponent<components::TextField>(_entity)
+						.isLabelFloating());
 	}
 
-	TEST_F(TestSearchSystem, QueryLivesInTheComponentWithoutAQueryChild)
+	TEST_F(TestSearchSystem, AFieldWithoutAQueryChildHasNoQuery)
 	{
+		// The query child is the only home of the query: without it there
+		// is nowhere to store one.
 		search().setTextEntity(ecs::Entity::InvalidIdentifier);
+		_system.update(_entity);
 
 		guillaume::systems::Search::setText(_registry, _entity, "cats");
 
-		EXPECT_EQ(guillaume::systems::Search::text(_registry, _entity), "cats");
-		EXPECT_EQ(laidOut(), (Ids { _icon, _clear }));
+		EXPECT_EQ(guillaume::systems::Search::getText(_registry, _entity), "");
+		EXPECT_EQ(laidOut(), (Ids { _icon, _placeholder, _clear }));
 	}
 
 	TEST_F(TestSearchSystem, ClearButtonEmptiesTheQueryAndReportsIt)
@@ -162,7 +173,9 @@ namespace guillaume::systems::tests
 		click(_clear);
 
 		EXPECT_EQ(_clearPresses, 1);
-		EXPECT_EQ(guillaume::systems::Search::text(_registry, _entity), "");
+		EXPECT_EQ(guillaume::systems::Search::getText(_registry, _entity), "");
+		EXPECT_EQ(_registry.getComponent<components::Text>(_query).getContent(),
+				  "");
 		EXPECT_EQ(laidOut(), (Ids { _icon, _placeholder, _clear }));
 		EXPECT_FALSE(
 			_registry.getComponent<components::StyleState>(_clear).isEnabled());
@@ -273,10 +286,17 @@ namespace guillaume::systems::tests
 		_system.update(_entity);
 		_registry.resetChangedFlags();
 
-		_system.update(_entity);
+		// Several frames with the same query must not report a change: the
+		// query is read from the child, never copied into the component.
+		for (int frame = 0; frame < 4; ++frame) {
+			_system.update(_entity);
+		}
 
-		for (const auto identifier: { _entity, _icon, _query, _placeholder,
-									  _clear, _loading, _trailing }) {
+		EXPECT_EQ(guillaume::systems::Search::getText(_registry, _entity),
+				  "cats");
+		EXPECT_FALSE(_registry.hasChanged(_entity));
+		for (const auto identifier:
+			 { _icon, _query, _placeholder, _clear, _loading, _trailing }) {
 			EXPECT_FALSE(_registry.hasChanged(identifier)) << identifier;
 		}
 	}

@@ -50,6 +50,7 @@
 #include <guillaume/components/borders.hpp>
 #include <guillaume/components/bound.hpp>
 #include <guillaume/components/overlay.hpp>
+#include <guillaume/components/text.hpp>
 #include <guillaume/components/text_field.hpp>
 #include <guillaume/ecs/entity.hpp>
 #include <guillaume/ecs/entity_registry_container.hpp>
@@ -129,7 +130,23 @@ namespace guillaume::entities::tests
 
 		search->setText("hello");
 
+		const auto query = search->getTextIdentifier();
+		ASSERT_NE(query, ecs::Entity::InvalidIdentifier);
+		EXPECT_EQ(registry.getComponent<components::Text>(query).getContent(),
+				  "hello");
 		EXPECT_EQ(search->getText(), "hello");
+	}
+
+	TEST_F(TestSearch, BuilderTextIsWrittenToTheQueryChild)
+	{
+		ecs::ComponentRegistry registry;
+		auto search = makeSearch(registry, Search::Variant::SearchBar, "seed");
+
+		const auto query = search->getTextIdentifier();
+		ASSERT_NE(query, ecs::Entity::InvalidIdentifier);
+		EXPECT_EQ(registry.getComponent<components::Text>(query).getContent(),
+				  "seed");
+		EXPECT_EQ(search->getText(), "seed");
 	}
 
 	TEST_F(TestSearch, ViewModeIsNotModal)

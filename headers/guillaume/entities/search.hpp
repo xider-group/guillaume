@@ -54,13 +54,14 @@ namespace guillaume::entities
 	 * placeholder, a clear button and an optional trailing icon (Paper
 	 * `Searchbar`).
 	 *
-	 * Its state lives in components::Search (variant, placeholder, query,
-	 * glyphs, loading flag, handlers, child identifiers); whether it is
-	 * shown lives in components::Overlay and its elevation in
-	 * components::Elevation. systems::Search styles the field and lays out
-	 * the children its state calls for each frame, in the Layout phase.
-	 * The class itself holds no field: it builds the child entities, and
-	 * its setters write the components and restyle at once.
+	 * Its state lives in components::Search (variant, placeholder, glyphs,
+	 * loading flag, handlers, child identifiers); whether it is shown lives
+	 * in components::Overlay and its elevation in components::Elevation.
+	 * The query itself has one home: the components::Text of the query
+	 * child. systems::Search styles the field and lays out the children its
+	 * state calls for each frame, in the Layout phase. The class itself
+	 * holds no field: it builds the child entities, and its setters write
+	 * the components and restyle at once.
 	 *
 	 * @code
 	 * Search::Builder builder(getComponentRegistry(), getEntityRegistry());
@@ -257,7 +258,8 @@ namespace guillaume::entities
 		/**
 		 * @brief Replace the query. Restyles at once.
 		 *
-		 * Calls no handler.
+		 * Writes the components::Text of the query child, the one home of
+		 * the query, then restyles. Calls no handler.
 		 * @param text The new query.
 		 * @return This search field, for chaining.
 		 */
@@ -265,8 +267,8 @@ namespace guillaume::entities
 
 		/**
 		 * @brief Get the query, including what the user typed.
-		 * @return The content of the query child, or the query stored in
-		 * components::Search before that child is built.
+		 * @return The content of the components::Text of the query child;
+		 * empty when the child does not exist or nothing is typed.
 		 */
 		std::string getText(void) const;
 
@@ -424,18 +426,24 @@ namespace guillaume::entities
 		 * their identifiers in components::Search, make the icons pressable
 		 * and hand the children to the surface.
 		 *
-		 * Existing children are kept. Does nothing until the search field
-		 * is owned by a shared pointer.
+		 * The initial query is written to the components::Text of the query
+		 * child when that child is created. Existing children are kept. Does
+		 * nothing until the search field is owned by a shared pointer.
 		 */
 		void buildChildren(void);
 
 		private:
+		std::string _pendingText {};	///< Initial query, until the child
+										///< that stores it is built.
+
 		/**
 		 * @brief Construct a search field.
 		 *
 		 * Writes the configuration to components::Search, sets the
-		 * elevation to level 0 and styles the field. The children are built
-		 * by build().
+		 * elevation to level 0 and styles the field. The initial query is
+		 * kept as a pending value until buildChildren() writes it to the
+		 * query child; components::Search never stores it. The children are
+		 * built by build().
 		 * @param registry The registry that stores the components.
 		 * @param config The surface configuration (pose, fixed width).
 		 * @param variant The variant.

@@ -110,12 +110,12 @@ namespace guillaume::entities
 					  components::Elevation, components::Line,
 					  components::Focus, components::Accessibility,
 					  components::Search>(registry, config)
+		, _pendingText(text)
 	{
 		getComponentRegistry()
 			.getComponent<components::Search>(getIdentifier())
 			.setVariant(variant)
-			.setPlaceholder(placeholder)
-			.setText(text);
+			.setPlaceholder(placeholder);
 		systems::Search::install(getComponentRegistry(), getIdentifier());
 		systems::Search::apply(getComponentRegistry(), getIdentifier());
 	}
@@ -158,7 +158,8 @@ namespace guillaume::entities
 
 	std::string Search::getText(void) const
 	{
-		return systems::Search::text(getComponentRegistry(), getIdentifier());
+		return systems::Search::getText(getComponentRegistry(),
+										getIdentifier());
 	}
 
 	Search &Search::clear(void)
@@ -329,11 +330,15 @@ namespace guillaume::entities
 
 		if (config.getTextEntity() == ecs::Entity::InvalidIdentifier) {
 			// Built even when empty so the text-input systems can edit it.
+			// The initial query lives here until this child exists; it is
+			// written straight to the child's Text, the one home of the
+			// query.
 			Text::Builder builder(registry, *this);
-			const auto text = builder.makeText(
-				self, config.getText(), theme::TypeRole::BodyLarge,
-				schemeColor(SchemeColorRole::OnSurface));
-			text->setContent(config.getText());
+			const auto text =
+				builder.makeText(self, _pendingText, theme::TypeRole::BodyLarge,
+								 schemeColor(SchemeColorRole::OnSurface));
+			text->setContent(_pendingText);
+			_pendingText.clear();
 			// The text-input systems only edit a focused text; the query
 			// is editable as long as it exists.
 			registry.addComponent<components::Focus>(text->getIdentifier())
