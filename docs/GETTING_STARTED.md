@@ -126,6 +126,30 @@ the end of the frame. Text editing is already handled by systems:
 and `TextInput` inserts typed characters, both for entities with `Text` and
 `Focus` components.
 
+## Troubleshooting
+
+### `find_package(guillaume)` from an installed prefix
+
+An installed `find_package(guillaume)` currently needs `glm` discoverable by
+the consumer. The installed `utilityConfig.cmake` calls
+`find_dependency(glm)`, but `utility` fetches and builds glm without
+installing a glm package, so the lookup fails before Guillaume is found:
+
+```
+By not providing "Findglm.cmake" in CMAKE_MODULE_PATH ...
+<prefix>/lib/cmake/utility/utilityConfig.cmake:29 (find_dependency)
+```
+
+Install glm for the consumer (`brew install glm`, `apt install libglm-dev`, or
+from source) and call `find_package(glm)` before
+`find_package(guillaume)`, or point `glm_DIR` at an installed glm package
+config. The same config also hard-requires `freetype`, `OpenAL`,
+`tinyobjloader` and `fmt`, and its exported targets need `Threads` and
+`ZLIB`, so configuration can still fail on those until utility's package
+config is fixed: follow
+[xider-group/utility#163](https://github.com/xider-group/utility/issues/163).
+`tests/package_consumer/` is the minimal reproduction.
+
 ## Next steps
 
 - See the [examples](../examples/) directory for a runnable sample.
