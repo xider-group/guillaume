@@ -23,8 +23,11 @@
 #pragma once
 
 #include <memory>
+#include <optional>
 #include <stdexcept>
 #include <typeindex>
+#include <utility>
+#include <vector>
 
 #include <utility/logging/loggable.hpp>
 #include <utility/logging/default_logger.hpp>
@@ -132,11 +135,35 @@ namespace guillaume
 		 * the entity. The other entities are not touched.
 		 *
 		 * SceneManager calls it once after each onEnter(), with the
-		 * engine's current view. The entities are not moved again when the
-		 * view changes.
+		 * engine's current view. It remembers that view: the entities are
+		 * not moved again when the view changes, but
+		 * reflowRootEntitiesInFrontOfView() lays them out again with it
+		 * when their bounds change.
 		 * @param view The view to place the entities in front of.
 		 */
 		void placeEntitiesInFrontOfView(const utility::graphic::ViewF &view);
+
+		/**
+		 * @brief Lay the roots out again when a bound changed since the
+		 * last placement.
+		 *
+		 * placeEntitiesInFrontOfView() remembers the view it was given and
+		 * the width of every root it placed. This compares the current
+		 * widths with those and, when one differs (or when a root was added
+		 * or removed), runs the same placement arithmetic again with the
+		 * remembered view. The roots therefore keep the anchor, the right
+		 * axis and the orientation of the scene entry.
+		 *
+		 * The placement writes a pose only when it differs, so a re-flow
+		 * that computes the same row leaves the components untouched and
+		 * does not invalidate the render caches keyed on entity state.
+		 *
+		 * A view change alone never triggers it: the engine's current view
+		 * is read when the scene is entered, not here. Application calls it
+		 * once per frame before the phases, so the Layout phase lays the
+		 * children out from the re-placed roots.
+		 */
+		void reflowRootEntitiesInFrontOfView(void);
 
 		/**
 		 * @brief Ask to leave this scene for another one.
@@ -303,6 +330,27 @@ namespace guillaume
 		std::shared_ptr<EntityType> getRootEntity(const std::string &name);
 
 		private:
+		/**
+		 * @brief Collect the entities the placement concerns.
+		 *
+		 * The entities the scene owns directly that have no
+		 * components::Hierarchy parent and have both a
+		 * components::Transform and a components::Bound, in registration
+		 * order.
+		 * @return Pointers to the roots to place; they stay valid as long
+		 * as the scene owns the entities.
+		 */
+		std::vector<const ecs::Entity *> collectPlaceableRoots(void);
+
+		/**
+		 * @brief Lay the roots out with the remembered view.
+		 *
+		 * The placement arithmetic of placeEntitiesInFrontOfView(), using
+		 * _placementView, and records the widths it used. Does nothing when
+		 * no view was remembered.
+		 */
+		void layoutRootsInFrontOfView(void);
+
 		std::shared_ptr<utility::RessourceProvider>
 			_ressourceProvider;	   ///< Access to fonts, images and meshes
 		LocalStorage
@@ -317,6 +365,12 @@ namespace guillaume
 										   ///< typeid(void) when none
 		std::map<std::string, std::shared_ptr<ecs::Entity>>
 			_rootEntities;	  ///< Entities named with addRootEntity()
+		std::optional<utility::graphic::ViewF>
+			_placementView;	   ///< View given to the last placement; null
+							   ///< before the first one
+		std::vector<std::pair<ecs::Entity::Identifier, float>>
+			_placedRootWidths;	  ///< Roots and their Bound width at the
+								  ///< last placement
 	};
 
 	/**

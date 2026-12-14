@@ -225,6 +225,42 @@ namespace guillaume::tests
 						childPoseBefore.getPosition()[2]);
 	}
 
+	TEST_F(TestScene, ReflowWithUnchangedWidthsLeavesTheRootsAlone)
+	{
+		utility::DefaultSystemIO systemIo;
+		auto ressourceProvider =
+			std::make_shared<utility::RessourceProvider>(systemIo);
+		guillaume::LocalStorage localStorage;
+		guillaume::SessionStorage sessionStorage;
+		NamingScene scene(ressourceProvider, localStorage, sessionStorage);
+
+		auto first	= addPlaceable(scene, 100.0f, 50.0f);
+		auto second = addPlaceable(scene, 80.0f, 40.0f);
+
+		const utility::graphic::ViewF view;
+		scene.placeEntitiesInFrontOfView(view);
+
+		auto &registry = scene.getComponentRegistry();
+		registry.resetChangedFlags();
+
+		// The widths are the ones used by the placement: the re-flow must
+		// not touch the transforms, so the render caches stay valid.
+		scene.reflowRootEntitiesInFrontOfView();
+
+		EXPECT_FALSE(registry.hasChanged(first->getIdentifier()));
+		EXPECT_FALSE(registry.hasChanged(second->getIdentifier()));
+
+		// A wider root re-runs the placement and moves both roots.
+		registry.getComponent<components::Bound>(first->getIdentifier())
+			.setWidth(200.0f);
+		registry.resetChangedFlags();
+
+		scene.reflowRootEntitiesInFrontOfView();
+
+		EXPECT_TRUE(registry.hasChanged(first->getIdentifier()));
+		EXPECT_TRUE(registry.hasChanged(second->getIdentifier()));
+	}
+
 	TEST_F(TestScene, DerivedSceneReachesTheStoragesItWasGiven)
 	{
 		utility::DefaultSystemIO systemIo;

@@ -35,6 +35,7 @@
 #include <utility/graphic/orientation.hpp>
 #include <utility/graphic/position.hpp>
 #include <utility/graphic/view.hpp>
+#include <utility/math/vector.hpp>
 
 #include "guillaume/components/bound.hpp"
 #include "guillaume/components/transform.hpp"
@@ -85,6 +86,45 @@ namespace guillaume::tests
 					.setHeight(50.0f);
 
 				addEntity(entity);
+			}
+		};
+
+		/**
+		 * @brief Scene that registers two 100x50 roots from `onEnter`, for
+		 * the root re-flow tests.
+		 */
+		class ReflowRecordingScene: public guillaume::Scene
+		{
+			public:
+			static ReflowRecordingScene *instance;
+			static ecs::Entity::Identifier firstIdentifier;
+			static ecs::Entity::Identifier secondIdentifier;
+
+			using guillaume::Scene::Scene;
+
+			void onEnter(void) override
+			{
+				instance		 = this;
+				firstIdentifier	 = makeRoot();
+				secondIdentifier = makeRoot();
+			}
+
+			private:
+			ecs::Entity::Identifier makeRoot(void)
+			{
+				auto entity	  = std::make_shared<ecs::Entity>();
+				const auto id = entity->getIdentifier();
+
+				getComponentRegistry()
+					.registerComponentsForEntity<components::Transform,
+												 components::Bound>(id);
+				getComponentRegistry()
+					.getComponent<components::Bound>(id)
+					.setWidth(100.0f)
+					.setHeight(50.0f);
+
+				addEntity(entity);
+				return id;
 			}
 		};
 
@@ -139,6 +179,12 @@ namespace guillaume::tests
 
 		PlacementRecordingScene *PlacementRecordingScene::instance = nullptr;
 		ecs::Entity::Identifier PlacementRecordingScene::entityIdentifier =
+			ecs::Entity::InvalidIdentifier;
+
+		ReflowRecordingScene *ReflowRecordingScene::instance = nullptr;
+		ecs::Entity::Identifier ReflowRecordingScene::firstIdentifier =
+			ecs::Entity::InvalidIdentifier;
+		ecs::Entity::Identifier ReflowRecordingScene::secondIdentifier =
 			ecs::Entity::InvalidIdentifier;
 	}	 // namespace
 
@@ -296,6 +342,171 @@ namespace guillaume::tests
 		EXPECT_FLOAT_EQ(pose.getPosition()[2], placedPose.getPosition()[2]);
 		EXPECT_EQ(pose.getOrientation(), placedPose.getOrientation());
 	}
+	TEST_F(TestApplication, ReflowsTheRootsWhenABoundGrows)
+	{
+		utility::DefaultSystemIO systemIo;
+		auto ressourceProvider =
+			std::make_shared<utility::RessourceProvider>(systemIo);
+
+		guillaume::Application<ReflowRecordingScene> application(
+			ressourceProvider, std::make_unique<EngineMock>());
+
+		ASSERT_NE(ReflowRecordingScene::instance, nullptr);
+
+		auto &registry = ReflowRecordingScene::instance->getComponentRegistry();
+		auto &firstTransform =
+			registry.getComponent<guillaume::components::Transform>(
+				ReflowRecordingScene::firstIdentifier);
+		auto &secondTransform =
+			registry.getComponent<guillaume::components::Transform>(
+				ReflowRecordingScene::secondIdentifier);
+		auto &firstBound = registry.getComponent<guillaume::components::Bound>(
+			ReflowRecordingScene::firstIdentifier);
+
+		const utility::graphic::ViewF view;
+		const auto anchor =
+			view.centerRay().origin() + view.centerRay().direction() * 300.0f;
+		const auto right = view.getRight();
+		const auto up	 = view.getUp();
+
+		const auto placedFirst	= firstTransform.getPose();
+		const auto placedSecond = secondTransform.getPose();
+
+		// Two 100 wide roots, 50 apart, centred on the anchor: left edges at
+		// -125 and 25.
+		const auto initialFirst	 = anchor + right * (-125.0f) + up * 25.0f;
+		const auto initialSecond = anchor + right * 25.0f + up * 25.0f;
+		for (std::size_t index = 0; index < 3; ++index) {
+			EXPECT_NEAR(placedFirst.getPosition()[index], initialFirst[index],
+						1e-3f);
+			EXPECT_NEAR(placedSecond.getPosition()[index], initialSecond[index],
+						1e-3f);
+		}
+
+		// Grow the first root by 200, more than the gap.
+		firstBound.setWidth(300.0f);
+
+		application.routine();
+
+		const auto reflowedFirst  = firstTransform.getPose();
+		const auto reflowedSecond = secondTransform.getPose();
+
+		// (a) The roots no longer overlap and keep the 50 unit gap.
+		const float firstRight =
+			utility::math::dot(reflowedFirst.getPosition(), right)
+			+ firstBound.getWidth();
+		const float secondLeft =
+			utility::math::dot(reflowedSecond.getPosition(), right);
+		EXPECT_NEAR(secondLeft - firstRight, 50.0f, 1e-3f);
+		EXPECT_GT(secondLeft, firstRight);
+
+		// The row is recentred on the anchor: 300 + 50 + 100 wide.
+		const auto expectedFirst  = anchor + right * (-225.0f) + up * 25.0f;
+		const auto expectedSecond = anchor + right * 125.0f + up * 25.0f;
+		for (std::size_t index = 0; index < 3; ++index) {
+			EXPECT_NEAR(reflowedFirst.getPosition()[index],
+						expectedFirst[index], 1e-3f);
+			EXPECT_NEAR(reflowedSecond.getPosition()[index],
+						expectedSecond[index], 1e-3f);
+		}
+
+		// (b) The poses changed only because of the width: both moved along
+		// the right axis by 100 and kept their orientation.
+		for (std::size_t index = 0; index < 3; ++index) {
+			EXPECT_NEAR(reflowedFirst.getPosition()[index]
+							- placedFirst.getPosition()[index],
+						right[index] * (-100.0f), 1e-3f);
+			EXPECT_NEAR(reflowedSecond.getPosition()[index]
+							- placedSecond.getPosition()[index],
+						right[index] * 100.0f, 1e-3f);
+		}
+		EXPECT_EQ(reflowedFirst.getOrientation(), placedFirst.getOrientation());
+		EXPECT_EQ(reflowedSecond.getOrientation(),
+				  placedSecond.getOrientation());
+
+		// A frame with unchanged widths leaves the poses alone, so a
+		// re-flow that computes the same row does not invalidate the render
+		// caches.
+		application.routine();
+		for (std::size_t index = 0; index < 3; ++index) {
+			EXPECT_FLOAT_EQ(firstTransform.getPose().getPosition()[index],
+							reflowedFirst.getPosition()[index]);
+			EXPECT_FLOAT_EQ(secondTransform.getPose().getPosition()[index],
+							reflowedSecond.getPosition()[index]);
+		}
+	}
+
+	TEST_F(TestApplication, ReflowKeepsTheViewCapturedAtEntry)
+	{
+		utility::DefaultSystemIO systemIo;
+		auto ressourceProvider =
+			std::make_shared<utility::RessourceProvider>(systemIo);
+
+		auto engine		= std::make_unique<EngineMock>();
+		auto *enginePtr = engine.get();
+
+		guillaume::Application<ReflowRecordingScene> application(
+			ressourceProvider, std::move(engine));
+
+		ASSERT_NE(ReflowRecordingScene::instance, nullptr);
+
+		auto &registry = ReflowRecordingScene::instance->getComponentRegistry();
+		auto &firstTransform =
+			registry.getComponent<guillaume::components::Transform>(
+				ReflowRecordingScene::firstIdentifier);
+		auto &secondTransform =
+			registry.getComponent<guillaume::components::Transform>(
+				ReflowRecordingScene::secondIdentifier);
+		auto &firstBound = registry.getComponent<guillaume::components::Bound>(
+			ReflowRecordingScene::firstIdentifier);
+
+		const utility::graphic::ViewF view;
+		const auto anchor =
+			view.centerRay().origin() + view.centerRay().direction() * 300.0f;
+		const auto right = view.getRight();
+		const auto up	 = view.getUp();
+
+		const auto placedFirst	= firstTransform.getPose();
+		const auto placedSecond = secondTransform.getPose();
+
+		// (c) Flip the view ~180 degrees about Y: the roots must not move or
+		// rotate while their bounds are unchanged.
+		enginePtr->view.setPose(utility::graphic::PoseF(
+			utility::graphic::PositionF(),
+			utility::graphic::OrientationF(0.0f, 1.0f, 0.0f, 0.0f)));
+		application.routine();
+
+		for (std::size_t index = 0; index < 3; ++index) {
+			EXPECT_FLOAT_EQ(firstTransform.getPose().getPosition()[index],
+							placedFirst.getPosition()[index]);
+			EXPECT_FLOAT_EQ(secondTransform.getPose().getPosition()[index],
+							placedSecond.getPosition()[index]);
+		}
+		EXPECT_EQ(firstTransform.getPose().getOrientation(),
+				  placedFirst.getOrientation());
+		EXPECT_EQ(secondTransform.getPose().getOrientation(),
+				  placedSecond.getOrientation());
+
+		// A re-flow after the view changed still uses the view captured on
+		// entry: the same row as if the view had not moved, with the
+		// orientation of the entry.
+		firstBound.setWidth(300.0f);
+		application.routine();
+
+		const auto expectedFirst  = anchor + right * (-225.0f) + up * 25.0f;
+		const auto expectedSecond = anchor + right * 125.0f + up * 25.0f;
+		for (std::size_t index = 0; index < 3; ++index) {
+			EXPECT_NEAR(firstTransform.getPose().getPosition()[index],
+						expectedFirst[index], 1e-3f);
+			EXPECT_NEAR(secondTransform.getPose().getPosition()[index],
+						expectedSecond[index], 1e-3f);
+		}
+		EXPECT_EQ(firstTransform.getPose().getOrientation(),
+				  placedFirst.getOrientation());
+		EXPECT_EQ(secondTransform.getPose().getOrientation(),
+				  placedSecond.getOrientation());
+	}
+
 	TEST_F(TestApplication, EntersOnlyTheDefaultSceneOnConstruction)
 	{
 		utility::DefaultSystemIO systemIo;
