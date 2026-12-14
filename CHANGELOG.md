@@ -9,6 +9,8 @@ Versions follow the calendar scheme described in
 
 ## [Unreleased]
 
+## [2026.7.2] - 2026-12-14
+
 ### Fixed
 
 - The evan example shaders are rebuilt from evan's current GLSL sources, now
