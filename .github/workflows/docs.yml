@@ -14,7 +14,33 @@ jobs:
         uses: actions/checkout@v6.0.2
 
       - name: Install Doxygen
-        run: sudo apt-get install doxygen graphviz -y
+        run: |
+          set -euo pipefail
+
+          # The Ubuntu mirrors are intermittently unreachable from the
+          # runners (issue #136): retry instead of failing on the first
+          # "Temporary failure resolving" error.
+          apt_install() {
+            local attempt
+            for attempt in 1 2 3; do
+              if sudo apt-get update && sudo apt-get install -y "$@"; then
+                return 0
+              fi
+              echo "::warning::apt-get install $* failed (attempt $attempt of 3)"
+              if [ "$attempt" -lt 3 ]; then
+                sleep 10
+              fi
+            done
+            echo "::error::apt-get install $* failed after 3 attempts"
+            return 1
+          }
+
+          if command -v doxygen > /dev/null 2>&1 &&
+            command -v dot > /dev/null 2>&1; then
+            echo "Doxygen and Graphviz are already installed"
+          else
+            apt_install doxygen graphviz
+          fi
 
       - name: Configure CMake for only building documentation
         run: cmake -S . -B build -DBUILD_DOCS_ONLY=ON -DBUILD_ALL_DOCS=ON
