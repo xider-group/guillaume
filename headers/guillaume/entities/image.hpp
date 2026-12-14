@@ -178,6 +178,9 @@ namespace guillaume::entities
 		 * @return The new image. The caller owns it.
 		 */
 		template<typename... Arguments>
+			requires requires(Arguments &&...arguments) {
+				Image(std::forward<Arguments>(arguments)...);
+			}
 		static std::shared_ptr<Image> create(Arguments &&...arguments)
 		{
 			std::shared_ptr<Image> entity(

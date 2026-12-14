@@ -231,6 +231,9 @@ namespace guillaume::entities
 		 * @return The new list.
 		 */
 		template<typename... Arguments>
+			requires requires(Arguments &&...arguments) {
+				List(std::forward<Arguments>(arguments)...);
+			}
 		static std::shared_ptr<List> create(Arguments &&...arguments)
 		{
 			std::shared_ptr<List> entity(

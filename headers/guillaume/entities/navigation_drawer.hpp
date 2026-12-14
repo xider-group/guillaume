@@ -257,7 +257,11 @@ namespace guillaume::entities
 		 * glyph name, label) pairs.
 		 * @return The new drawer.
 		 */
-		template<typename... Arguments> static std::shared_ptr<NavigationDrawer>
+		template<typename... Arguments>
+			requires requires(Arguments &&...arguments) {
+				NavigationDrawer(std::forward<Arguments>(arguments)...);
+			}
+		static std::shared_ptr<NavigationDrawer>
 			create(Arguments &&...arguments)
 		{
 			std::shared_ptr<NavigationDrawer> entity(

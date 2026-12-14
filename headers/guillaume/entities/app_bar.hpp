@@ -265,6 +265,9 @@ namespace guillaume::entities
 		 * @return The new app bar.
 		 */
 		template<typename... Arguments>
+			requires requires(Arguments &&...arguments) {
+				AppBar(std::forward<Arguments>(arguments)...);
+			}
 		static std::shared_ptr<AppBar> create(Arguments &&...arguments)
 		{
 			std::shared_ptr<AppBar> entity(

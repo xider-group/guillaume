@@ -206,6 +206,9 @@ namespace guillaume::entities
 		 * @return The new checkbox.
 		 */
 		template<typename... Arguments>
+			requires requires(Arguments &&...arguments) {
+				Checkbox(std::forward<Arguments>(arguments)...);
+			}
 		static std::shared_ptr<Checkbox> create(Arguments &&...arguments)
 		{
 			std::shared_ptr<Checkbox> entity(

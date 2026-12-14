@@ -218,6 +218,9 @@ namespace guillaume::entities
 		 * children.
 		 */
 		template<typename... Arguments>
+			requires requires(Arguments &&...arguments) {
+				Switch(std::forward<Arguments>(arguments)...);
+			}
 		static std::shared_ptr<Switch> create(Arguments &&...arguments)
 		{
 			std::shared_ptr<Switch> entity(

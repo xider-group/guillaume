@@ -267,6 +267,9 @@ namespace guillaume::entities
 		 * @return The new icon button.
 		 */
 		template<typename... Arguments>
+			requires requires(Arguments &&...arguments) {
+				IconButton(std::forward<Arguments>(arguments)...);
+			}
 		static std::shared_ptr<IconButton> create(Arguments &&...arguments)
 		{
 			std::shared_ptr<IconButton> entity(

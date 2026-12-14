@@ -241,6 +241,9 @@ namespace guillaume::entities
 		 * @return The new menu, closed.
 		 */
 		template<typename... Arguments>
+			requires requires(Arguments &&...arguments) {
+				Menu(std::forward<Arguments>(arguments)...);
+			}
 		static std::shared_ptr<Menu> create(Arguments &&...arguments)
 		{
 			std::shared_ptr<Menu> entity(

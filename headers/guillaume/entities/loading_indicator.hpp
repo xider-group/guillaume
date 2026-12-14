@@ -190,7 +190,11 @@ namespace guillaume::entities
 		 * @param arguments The constructor arguments, as listed above.
 		 * @return The new indicator, already animating, with no parent.
 		 */
-		template<typename... Arguments> static std::shared_ptr<LoadingIndicator>
+		template<typename... Arguments>
+			requires requires(Arguments &&...arguments) {
+				LoadingIndicator(std::forward<Arguments>(arguments)...);
+			}
+		static std::shared_ptr<LoadingIndicator>
 			create(Arguments &&...arguments)
 		{
 			std::shared_ptr<LoadingIndicator> entity(

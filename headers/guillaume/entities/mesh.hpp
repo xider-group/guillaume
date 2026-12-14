@@ -145,6 +145,9 @@ namespace guillaume::entities
 		 * @return The new mesh. The caller owns it.
 		 */
 		template<typename... Arguments>
+			requires requires(Arguments &&...arguments) {
+				Mesh(std::forward<Arguments>(arguments)...);
+			}
 		static std::shared_ptr<Mesh> create(Arguments &&...arguments)
 		{
 			std::shared_ptr<Mesh> entity(

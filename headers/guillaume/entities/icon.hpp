@@ -182,6 +182,9 @@ namespace guillaume::entities
 		 * @return The new icon. The caller owns it.
 		 */
 		template<typename... Arguments>
+			requires requires(Arguments &&...arguments) {
+				Icon(std::forward<Arguments>(arguments)...);
+			}
 		static std::shared_ptr<Icon> create(Arguments &&...arguments)
 		{
 			std::shared_ptr<Icon> entity(

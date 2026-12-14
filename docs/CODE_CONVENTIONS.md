@@ -40,6 +40,48 @@ Within each section, keep this order:
 3. Methods
 4. Fields
 
+## Private Constructors and `create()`
+
+A widget may keep its constructor private and expose a static `create()`
+instead: it builds the object, calls `build()` when the widget has
+children, and returns a `std::shared_ptr`. The private constructor keeps
+the object owned by a `std::shared_ptr` from the first line, which the
+children of a parent widget require.
+
+`create()` forwards its arguments, so constrain it with a `requires`
+clause that repeats the constructor call. The constraint is checked where
+the private constructor is visible (inside the class), so a call with the
+wrong argument types or count is rejected at the call site, with
+"constraints not satisfied", instead of failing inside `create()` when its
+body is instantiated.
+
+```cpp
+class Button
+{
+	public:
+	template<typename... Arguments>
+		requires requires(Arguments &&...arguments) {
+			Button(std::forward<Arguments>(arguments)...);
+		}
+	static std::shared_ptr<Button> create(Arguments &&...arguments)
+	{
+		std::shared_ptr<Button> entity(
+			new Button(std::forward<Arguments>(arguments)...));
+		entity->build();
+		return entity;
+	}
+
+	private:
+	Button(ecs::ComponentRegistry &registry, /* ... */);
+};
+```
+
+The requirement is exactly the constructor call, so every overload is
+considered and default arguments apply. One constraint covers classes
+with several constructors. The test
+`tests/sources/entities/test_create_constraints.cpp` shows the pattern
+with `static_assert`s.
+
 ## Documenting Code
 
 Every declaration in a public header has a Doxygen comment. Write it for a

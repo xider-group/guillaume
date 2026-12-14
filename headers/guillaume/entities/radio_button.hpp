@@ -189,6 +189,9 @@ namespace guillaume::entities
 		 * @return The new radio button, not selected.
 		 */
 		template<typename... Arguments>
+			requires requires(Arguments &&...arguments) {
+				RadioButton(std::forward<Arguments>(arguments)...);
+			}
 		static std::shared_ptr<RadioButton> create(Arguments &&...arguments)
 		{
 			std::shared_ptr<RadioButton> entity(

@@ -216,6 +216,9 @@ namespace guillaume::entities
 		 * @return The new search field.
 		 */
 		template<typename... Arguments>
+			requires requires(Arguments &&...arguments) {
+				Search(std::forward<Arguments>(arguments)...);
+			}
 		static std::shared_ptr<Search> create(Arguments &&...arguments)
 		{
 			std::shared_ptr<Search> entity(

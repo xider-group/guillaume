@@ -226,6 +226,9 @@ namespace guillaume::entities
 		 * @return The new divider. The caller owns it.
 		 */
 		template<typename... Arguments>
+			requires requires(Arguments &&...arguments) {
+				Divider(std::forward<Arguments>(arguments)...);
+			}
 		static std::shared_ptr<Divider> create(Arguments &&...arguments)
 		{
 			std::shared_ptr<Divider> entity(

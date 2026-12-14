@@ -227,6 +227,9 @@ namespace guillaume::entities
 		 * @return The new chip.
 		 */
 		template<typename... Arguments>
+			requires requires(Arguments &&...arguments) {
+				Chip(std::forward<Arguments>(arguments)...);
+			}
 		static std::shared_ptr<Chip> create(Arguments &&...arguments)
 		{
 			std::shared_ptr<Chip> entity(

@@ -229,6 +229,9 @@ namespace guillaume::entities
 		 * @return The new indicator, visible, with no parent.
 		 */
 		template<typename... Arguments>
+			requires requires(Arguments &&...arguments) {
+				ProgressIndicator(std::forward<Arguments>(arguments)...);
+			}
 		static std::shared_ptr<ProgressIndicator>
 			create(Arguments &&...arguments)
 		{

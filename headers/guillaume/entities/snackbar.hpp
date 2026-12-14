@@ -271,6 +271,9 @@ namespace guillaume::entities
 		 * @return The new snackbar, shown, with no parent.
 		 */
 		template<typename... Arguments>
+			requires requires(Arguments &&...arguments) {
+				Snackbar(std::forward<Arguments>(arguments)...);
+			}
 		static std::shared_ptr<Snackbar> create(Arguments &&...arguments)
 		{
 			std::shared_ptr<Snackbar> entity(

@@ -296,6 +296,9 @@ namespace guillaume::entities
 		 * @return The new dialog, hidden, with no parent.
 		 */
 		template<typename... Arguments>
+			requires requires(Arguments &&...arguments) {
+				Dialog(std::forward<Arguments>(arguments)...);
+			}
 		static std::shared_ptr<Dialog> create(Arguments &&...arguments)
 		{
 			std::shared_ptr<Dialog> entity(

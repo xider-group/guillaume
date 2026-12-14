@@ -251,6 +251,9 @@ namespace guillaume::entities
 		 * @return The new card. The caller owns it.
 		 */
 		template<typename... Arguments>
+			requires requires(Arguments &&...arguments) {
+				Card(std::forward<Arguments>(arguments)...);
+			}
 		static std::shared_ptr<Card> create(Arguments &&...arguments)
 		{
 			std::shared_ptr<Card> entity(

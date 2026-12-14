@@ -91,6 +91,9 @@ namespace guillaume::entities::detail
 		 * @return The new destination.
 		 */
 		template<typename... Arguments>
+			requires requires(Arguments &&...arguments) {
+				DrawerDestination(std::forward<Arguments>(arguments)...);
+			}
 		static std::shared_ptr<DrawerDestination>
 			create(Arguments &&...arguments)
 		{
