@@ -29,6 +29,17 @@ option(BUILD_DOCS_ONLY "Configure only the documentation target" OFF)
 option(BUILD_ALL_DOCS "Deprecated: use BUILD_DOCS" OFF)
 option(BUILD_BENCHMARKS "Build the benchmark harness" OFF)
 
+# The vendored SQLite defaults to SQLITE_THREADSAFE=0, which only holds for a
+# process that uses it from one thread. LocalStorage keeps one connection per
+# object, and objects may live on different threads, so build the library in
+# serialized mode. Declaring the same option as third_party/sqlite3 (which is
+# only read by its option(), not forced) is what lets
+# -Dsqlite3_ENABLE_THREADSAFE=OFF still select the old build.
+option(sqlite3_ENABLE_THREADSAFE
+    "Build the vendored SQLite as a thread-safe library (SQLITE_THREADSAFE=1)"
+    ON
+)
+
 if(BUILD_DOCS_ONLY OR BUILD_ALL_DOCS)
     set(BUILD_DOCS ON)
 endif()
@@ -48,6 +59,22 @@ if(NOT BUILD_DOCS_ONLY)
     set(BUILD_TESTING OFF CACHE BOOL "" FORCE)
 
     # Fetch external dependencies
+    # third_party/sqlite3 detects the GNU flavour of strerror_r() by running
+    # `strerror_r(0, (char*)0, 0) == (char*)0`. macOS accepts the comparison,
+    # returns 0 and so is wrongly reported as having the GNU (char*)
+    # signature, while its strerror_r() returns int. Only a thread-safe build
+    # reaches the code that uses the result (a non-thread-safe one calls
+    # strerror()), and there sqlite3.c does not compile with the wrong
+    # signature. check_c_source_runs() only runs when its result is not
+    # defined, so pin the POSIX form on Apple platforms. Linux genuinely has
+    # the GNU form and is left alone.
+    if(APPLE)
+        set(HAVE_GNU_STRERROR_R OFF CACHE INTERNAL
+            "strerror_r() returns int on macOS"
+            FORCE
+        )
+    endif()
+
     FetchContent_Declare(
         sqlite3
         SOURCE_DIR ${CMAKE_CURRENT_SOURCE_DIR}/third_party/sqlite3

@@ -19,11 +19,26 @@ from other threads.
 
 `Storage` is the only module safe for cross-thread use:
 
-- `LocalStorage` is guarded by an internal mutex and serializes all SQLite
-  access.
+- `LocalStorage` is guarded by an internal mutex: every operation on one
+  instance is serialized, so that instance may be used from any thread.
 - `SessionStorage` is likewise synchronized.
 
-You may call `setItem`/`getItem`/`removeItem`/`clear` from any thread.
+Several `LocalStorage` objects may also be open at the same time on the same
+file, each on its own thread. GUILLAUME builds the vendored SQLite in
+serialized mode (`SQLITE_THREADSAFE=1`): SQLite protects its own global state,
+so one connection per thread is supported. This covers a scene reading
+preferences on the main loop while a worker writes them, and two `LocalStorage`
+objects opened on two threads.
+
+Locking the file between connections is SQLite's job, not the mutex's: the
+per-instance mutex only keeps one object's operations in order. Between
+processes, `LocalStorage` sets a five-second busy timeout, so a second process
+holding the file is waited for instead of failing with `SQLITE_BUSY`; an
+application started twice is therefore supported too.
+
+You may call `setItem`/`getItem`/`removeItem`/`clear` from any thread, on any
+instance. Do not hand one connection to two threads at once outside the class:
+the mutex is what makes one instance safe to share.
 
 ## Guidance for Background Work
 
