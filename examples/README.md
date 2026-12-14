@@ -70,6 +70,22 @@ cmake -S . -B build -DBUILD_EXAMPLES=ON
 cmake --build build --target guillaume_evan_example
 ```
 
+### Shaders
+
+The engine loads `shaders/{default,mesh,text}.{vert,frag}.spv` from the assets
+copied next to the binary. Their GLSL sources are in
+[`assets/shaders/src/`](assets/shaders/src/), copied from evan's shared
+example assets; `assets/shaders/src/README.md` records the evan revision, the
+`glslc` command line and the few guillaume-specific lines (the per-instance
+model matrix and the kept UV input). Rebuild them from
+`examples/evan/assets/shaders` after changing one:
+
+```sh
+for f in default.vert default.frag mesh.vert mesh.frag text.vert text.frag; do
+    glslc --target-env=vulkan1.0 "src/$f" -o "$f.spv"
+done
+```
+
 ### Running
 
 Run it from its build directory, where the assets are copied:
