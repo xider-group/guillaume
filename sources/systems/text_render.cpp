@@ -98,6 +98,15 @@ namespace guillaume::systems
 			textComponent.getFontSize(),
 			theme::fontPath(textComponent.getFontWeight()));
 
+		// An empty content, or one made of spaces only, lays out no glyph
+		// and builds a mesh without vertices. Uploading it would create a
+		// zero-size vertex buffer in the engine, so submit nothing: the
+		// handle is left unused and cleanup() removes the object a previous
+		// frame drew.
+		if (!hasGeometry(*renderable)) {
+			return;
+		}
+
 		RenderHandle *handle = find(entityIdentifier);
 		if (handle == nullptr) {
 			size_t objectId = _engine.createObject(renderable);

@@ -61,8 +61,9 @@ namespace
 		void SetUp(void) override
 		{
 			// The library does not bundle Material Symbols: fake the code
-			// point table and stand Roboto in for the icon font.
-			systemIo.files[GLYPH_CODEPOINTS_PATH] = "home 41\n";
+			// point table and stand Roboto in for the icon font. The Thai
+			// code point is there to ask for a glyph Roboto does not cover.
+			systemIo.files[GLYPH_CODEPOINTS_PATH] = "home 41\nthai e01\n";
 			systemIo.addFileFromDisk(GLYPH_FONT_PATH,
 									 "fonts/Roboto-Regular.ttf");
 			ressourceProvider =
@@ -152,6 +153,89 @@ TEST_F(GlyphRenderFixture, UnknownGlyphNameStillRenders)
 
 	EXPECT_NO_THROW(glyphRender->update(entityIdentifier));
 	EXPECT_EQ(engine->createObjectCallCount, 1);
+}
+
+TEST_F(GlyphRenderFixture, SkipsAnEmptyGlyphName)
+{
+	componentRegistry
+		.getComponent<guillaume::components::Glyph>(entityIdentifier)
+		.setName("");
+
+	glyphRender->prepare();
+	glyphRender->update(entityIdentifier);
+	glyphRender->cleanup();
+
+	// A widget with an icon slot but no icon shows nothing: no engine object
+	// is created, so no zero-size vertex buffer is either.
+	EXPECT_EQ(engine->createObjectCallCount, 0);
+	EXPECT_EQ(engine->updateObjectCallCount, 0);
+	EXPECT_EQ(glyphRender->size(), 0U);
+}
+
+TEST_F(GlyphRenderFixture, SkipsAGlyphMissingFromTheFont)
+{
+	componentRegistry
+		.getComponent<guillaume::components::Glyph>(entityIdentifier)
+		.setName("thai");
+
+	glyphRender->prepare();
+	glyphRender->update(entityIdentifier);
+	glyphRender->cleanup();
+
+	// The code point resolves but the font has no glyph for it: the mesh is
+	// vertexless and must not be uploaded.
+	EXPECT_EQ(engine->createObjectCallCount, 0);
+	EXPECT_EQ(engine->updateObjectCallCount, 0);
+	EXPECT_EQ(glyphRender->size(), 0U);
+}
+
+TEST_F(GlyphRenderFixture, RemovesRenderObjectWhenTheIconBecomesEmpty)
+{
+	glyphRender->prepare();
+	glyphRender->update(entityIdentifier);
+	glyphRender->cleanup();
+	ASSERT_EQ(engine->createObjectCallCount, 1);
+
+	componentRegistry
+		.getComponent<guillaume::components::Glyph>(entityIdentifier)
+		.setName("");
+
+	// The entity draws nothing this frame, so it is not marked used and
+	// cleanup() drops the object the previous frame drew.
+	glyphRender->prepare();
+	glyphRender->update(entityIdentifier);
+	glyphRender->cleanup();
+
+	EXPECT_EQ(engine->updateObjectCallCount, 0);
+	EXPECT_EQ(engine->removeObjectCallCount, 1);
+	EXPECT_EQ(engine->lastRemovedObject, 1);
+	EXPECT_EQ(glyphRender->size(), 0U);
+}
+
+TEST_F(GlyphRenderFixture, RecreatesRenderObjectWhenTheIconReturns)
+{
+	glyphRender->prepare();
+	glyphRender->update(entityIdentifier);
+	glyphRender->cleanup();
+
+	componentRegistry
+		.getComponent<guillaume::components::Glyph>(entityIdentifier)
+		.setName("");
+	glyphRender->prepare();
+	glyphRender->update(entityIdentifier);
+	glyphRender->cleanup();
+	ASSERT_EQ(engine->removeObjectCallCount, 1);
+
+	componentRegistry
+		.getComponent<guillaume::components::Glyph>(entityIdentifier)
+		.setName("home");
+	glyphRender->prepare();
+	glyphRender->update(entityIdentifier);
+	glyphRender->cleanup();
+
+	EXPECT_EQ(engine->createObjectCallCount, 2);
+	EXPECT_EQ(engine->removeObjectCallCount, 1);
+	EXPECT_EQ(glyphRender->size(), 1U);
 }
 
 TEST_F(GlyphRenderFixture, SkipsEntityMissingARequiredComponent)
