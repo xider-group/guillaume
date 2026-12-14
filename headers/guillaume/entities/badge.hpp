@@ -176,6 +176,9 @@ namespace guillaume::entities
 		 * label.
 		 */
 		template<typename... Arguments>
+			requires requires(Arguments &&...arguments) {
+				Badge(std::forward<Arguments>(arguments)...);
+			}
 		static std::shared_ptr<Badge> create(Arguments &&...arguments)
 		{
 			std::shared_ptr<Badge> entity(

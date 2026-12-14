@@ -234,6 +234,9 @@ namespace guillaume::entities
 		 * @return The new navigation bar.
 		 */
 		template<typename... Arguments>
+			requires requires(Arguments &&...arguments) {
+				NavigationBar(std::forward<Arguments>(arguments)...);
+			}
 		static std::shared_ptr<NavigationBar> create(Arguments &&...arguments)
 		{
 			std::shared_ptr<NavigationBar> entity(

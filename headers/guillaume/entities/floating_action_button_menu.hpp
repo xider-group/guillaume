@@ -212,6 +212,9 @@ namespace guillaume::entities
 		 * @return The new menu, closed.
 		 */
 		template<typename... Arguments>
+			requires requires(Arguments &&...arguments) {
+				FloatingActionButtonMenu(std::forward<Arguments>(arguments)...);
+			}
 		static std::shared_ptr<FloatingActionButtonMenu>
 			create(Arguments &&...arguments)
 		{

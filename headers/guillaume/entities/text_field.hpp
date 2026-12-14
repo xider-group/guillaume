@@ -279,6 +279,9 @@ namespace guillaume::entities
 		 * @return The new text field, with no parent.
 		 */
 		template<typename... Arguments>
+			requires requires(Arguments &&...arguments) {
+				TextField(std::forward<Arguments>(arguments)...);
+			}
 		static std::shared_ptr<TextField> create(Arguments &&...arguments)
 		{
 			std::shared_ptr<TextField> entity(

@@ -242,6 +242,9 @@ namespace guillaume::entities
 		 * @return The new segmented button, with no segment selected.
 		 */
 		template<typename... Arguments>
+			requires requires(Arguments &&...arguments) {
+				SegmentedButton(std::forward<Arguments>(arguments)...);
+			}
 		static std::shared_ptr<SegmentedButton> create(Arguments &&...arguments)
 		{
 			std::shared_ptr<SegmentedButton> entity(

@@ -198,6 +198,9 @@ namespace guillaume::entities
 		 * radio buttons.
 		 */
 		template<typename... Arguments>
+			requires requires(Arguments &&...arguments) {
+				RadioGroup(std::forward<Arguments>(arguments)...);
+			}
 		static std::shared_ptr<RadioGroup> create(Arguments &&...arguments)
 		{
 			std::shared_ptr<RadioGroup> entity(

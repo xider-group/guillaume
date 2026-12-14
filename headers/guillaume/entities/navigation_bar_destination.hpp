@@ -89,6 +89,9 @@ namespace guillaume::entities::detail
 		 * @return The new destination.
 		 */
 		template<typename... Arguments>
+			requires requires(Arguments &&...arguments) {
+				BarDestination(std::forward<Arguments>(arguments)...);
+			}
 		static std::shared_ptr<BarDestination> create(Arguments &&...arguments)
 		{
 			std::shared_ptr<BarDestination> entity(

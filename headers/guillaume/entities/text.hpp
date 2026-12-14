@@ -209,6 +209,9 @@ namespace guillaume::entities
 		 * @return The new text. The caller owns it.
 		 */
 		template<typename... Arguments>
+			requires requires(Arguments &&...arguments) {
+				Text(std::forward<Arguments>(arguments)...);
+			}
 		static std::shared_ptr<Text> create(Arguments &&...arguments)
 		{
 			std::shared_ptr<Text> entity(

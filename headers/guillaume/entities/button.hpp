@@ -331,6 +331,9 @@ namespace guillaume::entities
 		 * @return The new button.
 		 */
 		template<typename... Arguments>
+			requires requires(Arguments &&...arguments) {
+				Button(std::forward<Arguments>(arguments)...);
+			}
 		static std::shared_ptr<Button> create(Arguments &&...arguments)
 		{
 			std::shared_ptr<Button> entity(

@@ -277,6 +277,9 @@ namespace guillaume::entities
 		 * @return The new FAB.
 		 */
 		template<typename... Arguments>
+			requires requires(Arguments &&...arguments) {
+				FloatingActionButton(std::forward<Arguments>(arguments)...);
+			}
 		static std::shared_ptr<FloatingActionButton>
 			create(Arguments &&...arguments)
 		{

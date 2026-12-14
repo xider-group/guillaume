@@ -24,6 +24,7 @@ set(TEST_SOURCES
     sources/ecs/test_system_registry.cpp
     sources/ecs/test_travelers.cpp
     sources/entities/test_button.cpp
+    sources/entities/test_create_constraints.cpp
     sources/entities/test_app_bar.cpp
     sources/entities/test_badge.cpp
     sources/entities/test_card.cpp

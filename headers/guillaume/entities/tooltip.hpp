@@ -237,6 +237,9 @@ namespace guillaume::entities
 		 * @return The new tooltip, hidden, with no parent and no anchor.
 		 */
 		template<typename... Arguments>
+			requires requires(Arguments &&...arguments) {
+				Tooltip(std::forward<Arguments>(arguments)...);
+			}
 		static std::shared_ptr<Tooltip> create(Arguments &&...arguments)
 		{
 			std::shared_ptr<Tooltip> entity(

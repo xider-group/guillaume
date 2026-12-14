@@ -522,6 +522,9 @@ namespace guillaume::entities
 		 * @return The new surface, already styled for its elevation.
 		 */
 		template<typename... Arguments>
+			requires requires(Arguments &&...arguments) {
+				Surface(std::forward<Arguments>(arguments)...);
+			}
 		static std::shared_ptr<Surface> create(Arguments &&...arguments)
 		{
 			std::shared_ptr<Surface> entity(

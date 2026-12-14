@@ -97,6 +97,9 @@ namespace guillaume::entities
 		 * @return The new backdrop. The caller owns it.
 		 */
 		template<typename... Arguments>
+			requires requires(Arguments &&...arguments) {
+				Backdrop(std::forward<Arguments>(arguments)...);
+			}
 		static std::shared_ptr<Backdrop> create(Arguments &&...arguments)
 		{
 			return std::shared_ptr<Backdrop>(
