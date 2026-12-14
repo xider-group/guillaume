@@ -9,7 +9,7 @@ changes no code; the components and systems it describes are follow-ups.
 
 Umbrella issue: [#273](https://github.com/xider-group/guillaume/issues/273).
 The platform work this depends on is tracked upstream, in utility and evan
-(see [Upstream issues](#upstream-issues)).
+(see the Upstream issues section below).
 
 ## Where things stand
 
