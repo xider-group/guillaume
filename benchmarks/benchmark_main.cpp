@@ -28,9 +28,6 @@
 #include <guillaume/ecs/entity_registry_container.hpp>
 #include <guillaume/ecs/level_order_traveler.hpp>
 #include <guillaume/ecs/reverse_level_order_traveler.hpp>
-#include <guillaume/event/event_bus.hpp>
-
-#include <utility/event/keyboard_event.hpp>
 
 namespace
 {
@@ -74,19 +71,6 @@ namespace
 		}
 	}
 	BENCHMARK(BM_SignatureQuery)->Range(8, 8 << 10);
-
-	void BM_EventDispatch(benchmark::State &state)
-	{
-		guillaume::event::EventBus bus;
-		bus.subscribe<utility::event::KeyboardEvent>(
-			[](std::shared_ptr<utility::event::Event>) {
-			});
-		for (auto _: state) {
-			auto event = std::make_shared<utility::event::KeyboardEvent>();
-			bus.publish(std::move(event));
-		}
-	}
-	BENCHMARK(BM_EventDispatch)->Threads(1);
 
 }	 // namespace
 

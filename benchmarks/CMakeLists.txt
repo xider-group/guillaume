@@ -15,6 +15,7 @@ FetchContent_MakeAvailable(googlebenchmark)
 
 add_executable(guillaume_benchmarks
     benchmark_main.cpp
+    benchmark_event_dispatch.cpp
 )
 
 target_link_libraries(guillaume_benchmarks PRIVATE
