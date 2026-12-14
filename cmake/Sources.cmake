@@ -57,7 +57,6 @@ set(GUILLAUME_SOURCES
     sources/components/progress_indicator.cpp
     sources/components/radio_button.cpp
     sources/components/radio_group.cpp
-    sources/components/range.cpp
     sources/components/ring.cpp
     sources/components/scrim.cpp
     sources/components/scrollable.cpp

@@ -24,7 +24,6 @@
 
 #include <gtest/gtest.h>
 
-#include <guillaume/components/range.hpp>
 #include <guillaume/components/value.hpp>
 
 namespace guillaume::components::tests

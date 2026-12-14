@@ -31,8 +31,6 @@
 
 #include <utility/graphic/model.hpp>
 
-#include <utility/engine.hpp>
-
 #include "guillaume/ecs/system_filler.hpp"
 
 #include "guillaume/components/bound.hpp"
@@ -119,9 +117,7 @@ namespace guillaume::systems
 	{
 		private:
 		std::shared_ptr<utility::RessourceProvider>
-			_ressourceProvider;		 ///< Provider the models are loaded from
-		utility::Engine &_engine;	 ///< Engine handle. Not used by the
-									 ///< measurement
+			_ressourceProvider;	   ///< Provider the models are loaded from
 
 		public:
 		/**
@@ -129,11 +125,9 @@ namespace guillaume::systems
 		 * cache.
 		 * @param ressourceProvider Provider used to load the models. Must
 		 * not be null.
-		 * @param engine The engine handle. It must outlive the system.
 		 */
 		MeasureMesh(
-			std::shared_ptr<utility::RessourceProvider> ressourceProvider,
-			utility::Engine &engine);
+			std::shared_ptr<utility::RessourceProvider> ressourceProvider);
 
 		/**
 		 * @brief Destroy the system and its cache.

@@ -24,21 +24,6 @@
 
 namespace guillaume::components
 {
-	uint32_t Glyph::getCode(void) const
-	{
-		return _code;
-	}
-
-	Glyph &Glyph::setCode(uint32_t code)
-	{
-		if (_code == code) {
-			return *this;
-		}
-		_code = code;
-		setHasChanged(true);
-		return *this;
-	}
-
 	const std::string &Glyph::getName(void) const
 	{
 		return _name;

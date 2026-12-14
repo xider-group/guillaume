@@ -23,7 +23,6 @@
 #pragma once
 
 #include <utility/graphic/pose.hpp>
-#include <utility/graphic/scale.hpp>
 
 #include "guillaume/ecs/component.hpp"
 
@@ -32,7 +31,7 @@ namespace guillaume::components
 
 	/**
 	 * @brief Where an entity is in space: its pose (position and
-	 * orientation) and its scale.
+	 * orientation).
 	 *
 	 * The position is the top-left corner of the entity's components::Bound,
 	 * in dp; X grows to the right and Y downwards. The render systems draw
@@ -55,8 +54,6 @@ namespace guillaume::components
 	 * every frame; move its parent instead. Such a child is also pushed
 	 * towards the viewer, in steps of systems::Layout::LayerDepthStep, so
 	 * it is drawn in front of its parent: its depth is not its parent's.
-	 * @note No system of the library reads the scale: the render systems
-	 * draw the bound at its own size.
 	 *
 	 * @see components::Bound, systems::Layout, systems::RectangleRender
 	 */
@@ -65,7 +62,6 @@ namespace guillaume::components
 		private:
 		utility::graphic::PoseF
 			_pose {};	 ///< Top-left corner and orientation
-		utility::graphic::ScaleF _scale {};	   ///< Scale; read by no system
 
 		public:
 		/**
@@ -91,28 +87,11 @@ namespace guillaume::components
 		Transform &setPose(const utility::graphic::PoseF &pose);
 
 		/**
-		 * @brief Store a scale for the entity.
-		 *
-		 * Marks the component changed only when @p scale differs from the
-		 * stored one. The systems of the library do not apply it.
-		 *
-		 * @param scale The scale factor per axis.
-		 * @return This component, for chaining.
-		 */
-		Transform &setScale(const utility::graphic::ScaleF &scale);
-
-		/**
 		 * @brief Get where the entity is.
 		 * @return A copy of the pose: the position of the top-left corner
 		 * of the bound, in dp, and the orientation.
 		 */
 		utility::graphic::PoseF getPose(void) const;
-
-		/**
-		 * @brief Get the stored scale.
-		 * @return A copy of the scale factor per axis.
-		 */
-		utility::graphic::ScaleF getScale(void) const;
 	};
 
 }	 // namespace guillaume::components

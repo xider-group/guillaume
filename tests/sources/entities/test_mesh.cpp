@@ -131,17 +131,13 @@ namespace guillaume::entities::tests
 
 	TEST_F(TestMesh, MeasureMeshSynchronizesBoundWithModelSize)
 	{
-		auto engineMock = std::make_unique<guillaume::tests::EngineMock>();
-		std::unique_ptr<utility::Engine> engine = std::move(engineMock);
-
 		guillaume::tests::FakeSystemIO systemIo;
 		systemIo.addFileFromDisk("teapot.obj", DEFAULT_MODEL_ASSET);
 		systemIo.addFileFromDisk(MODEL_TEXTURE_PATH, DEFAULT_TEXTURE_ASSET);
 		auto ressourceProvider =
 			std::make_shared<utility::RessourceProvider>(systemIo);
 
-		guillaume::systems::MeasureMesh measureModel(ressourceProvider,
-													 *engine);
+		guillaume::systems::MeasureMesh measureModel(ressourceProvider);
 
 		ecs::ComponentRegistry registry;
 		ecs::EntityRegistryContainer entityRegistry;

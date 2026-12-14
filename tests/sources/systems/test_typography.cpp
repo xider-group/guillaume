@@ -42,7 +42,6 @@ namespace guillaume::systems::tests
 		const auto &text  = _registry.getComponent<components::Text>(_entity);
 		EXPECT_FLOAT_EQ(text.getFontSize(), token.fontSize);
 		EXPECT_FLOAT_EQ(text.getLineHeight(), token.lineHeight);
-		EXPECT_FLOAT_EQ(text.getLetterSpacing(), token.letterSpacing);
 		EXPECT_EQ(text.getFontWeight(), token.fontWeight);
 	}
 

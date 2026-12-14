@@ -37,7 +37,6 @@ namespace guillaume::systems
 			  ecs::Phase::Measure)
 		, _ressourceProvider(ressourceProvider)
 		, _engine(engine)
-		, _defaultFontPath("fonts/Roboto-Regular.ttf")
 	{
 	}
 

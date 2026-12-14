@@ -58,7 +58,6 @@ namespace guillaume::components
 	 * @note On an entity with a components::Typography, set the role or
 	 * the size there: the metrics written here are replaced on the next
 	 * frame.
-	 * @note No system of the library reads the letter spacing.
 	 *
 	 * @see systems::MeasureText, systems::TextRender, entities::Text
 	 */
@@ -71,8 +70,7 @@ namespace guillaume::components
 			theme::FontWeight::Regular
 		};	  ///< Font weight; selects the font file
 
-		float _lineHeight { 0.0f };		  ///< Minimum height, in dp (0: none)
-		float _letterSpacing { 0.0f };	  ///< Letter spacing, in dp
+		float _lineHeight { 0.0f };	   ///< Minimum height, in dp (0: none)
 		std::size_t _cursorPosition {
 			0
 		};	  ///< Cursor, as a byte offset in the content
@@ -160,25 +158,8 @@ namespace guillaume::components
 		Text &setLineHeight(float lineHeight);
 
 		/**
-		 * @brief Get the extra space between letters.
-		 * @return The letter spacing, in dp (0 by default).
-		 */
-		float getLetterSpacing(void) const;
-
-		/**
-		 * @brief Set the extra space between letters.
-		 *
-		 * The value is stored; the measure and render systems do not apply
-		 * it. Marks the component changed only when the value differs.
-		 *
-		 * @param letterSpacing The letter spacing, in dp.
-		 * @return This component, for chaining.
-		 */
-		Text &setLetterSpacing(float letterSpacing);
-
-		/**
-		 * @brief Apply the four metrics of a typescale token at once: font
-		 * size, weight, line height and letter spacing.
+		 * @brief Apply the three metrics of a typescale token at once: font
+		 * size, weight and line height.
 		 *
 		 * Marks the component changed only when at least one metric
 		 * differs, so systems::Typography can call it every frame.

@@ -22,8 +22,6 @@
 
 #pragma once
 
-#include <string>
-
 #include <utility/engine.hpp>
 
 #include "guillaume/ecs/system_filler.hpp"
@@ -68,9 +66,6 @@ namespace guillaume::systems
 			_ressourceProvider;		 ///< Provider the renderables load their
 									 ///< font from
 		utility::Engine &_engine;	 ///< Engine the texts are uploaded to
-		std::string
-			_defaultFontPath;	 ///< Path of the regular text font. The font
-								 ///< actually drawn comes from theme::fontPath
 
 		public:
 		/**
