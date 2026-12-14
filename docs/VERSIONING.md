@@ -32,6 +32,13 @@ What happens on a release-worthy merge:
 4. It calls `.github/workflows/release.yml`, which builds Linux, macOS and
    Windows packages and publishes a GitHub release for the tag.
 
+The migration guide is written before the release, not by the bump: the pull
+request that breaks the API adds the **Breaking** entry to `CHANGELOG.md`
+under `## [Unreleased]` and its before/after section to
+`docs/MIGRATION_GUIDE.md`. The bump only moves the changelog entries under the
+new version. Before merging such a pull request, check that every
+**Breaking** entry it adds has its section in the guide.
+
 A tag pushed by hand also starts the release, and the release workflow can
 be run by hand on an existing tag from the Actions tab.
 

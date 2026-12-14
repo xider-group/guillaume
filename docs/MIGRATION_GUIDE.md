@@ -1,7 +1,8 @@
 # Migration Guide
 
 This guide documents breaking API changes and how to update existing code,
-newest first. The first group is unreleased; the rest shipped up to 2026.3.1.
+newest first, for every release up to 2026.7.1. `CHANGELOG.md` marks the
+breaking changes with **Breaking** in the release that shipped them.
 
 ## `ThemeSchemeRole` and `ThemePaletteRole` are scoped enums
 
@@ -93,6 +94,123 @@ directories. A `LocalStorage` built with an explicit path is unchanged.
 `setItem()`, `getItem()` and `removeItem()` now throw `std::runtime_error`
 when SQLite fails; a failure used to be ignored.
 
+## An entity's position is its top-left corner
+
+**Before:** shapes were drawn upward from the entity position while text and
+icons were drawn downward from it, and a vertical layout stacked its first
+child at the bottom.
+
+**After:** the position is the top-left corner of everything an entity draws.
+Content extends down from it, y points up, and a vertical layout places its
+first child at the top. A shape spans `[y - height, y]` instead of
+`[y, y + height]`; the shape, text, glyph and mesh renderers and
+`systems::Layout` all follow the same convention.
+
+**Update:** add the height to the y of a shape that must stay where it was on
+screen, and drop the manual offsets that compensated for the old split. Let
+`systems::Layout` or `entities/placement_helpers.hpp` place children instead
+of computing their positions by hand.
+
+## Widgets are created with `create()`; `Entity::initialize()` is removed
+
+**Before:** A widget was built in two steps: construct it, then call
+`initialize()` (the entity registry did it when the entity was added) so it
+could create its children.
+
+```cpp
+auto checkbox = std::make_shared<Checkbox>(registry, config, state, variant,
+                                           "Label");
+checkbox->initialize();
+```
+
+**After:** Constructors are private. `create()` takes the same arguments and
+returns the widget fully built. `Entity::initialize()` no longer exists and
+`EntityRegistry::addEntity()` no longer calls anything on the entity.
+
+```cpp
+auto checkbox = Checkbox::create(registry, config, state, variant, "Label");
+```
+
+**Update:**
+
+- Replace `std::make_shared<Widget>(...)` with `Widget::create(...)` and
+  delete the `initialize()` calls. Code that uses the builders needs no
+  change.
+- In your own entities, do in the constructor (or in your own factory) what
+  `initialize()` did.
+
+## `Entity::update()` is removed
+
+**Before:** `ecs::System::routine` called `update()` on an entity whose
+components had changed, then on its parent. Library widgets restyled and
+re-arranged themselves there.
+
+**After:** Systems are the only place behavior lives. Every library widget is
+a facade without fields; its rules are static functions of a system named
+after it (`systems::Checkbox::apply`, `systems::Button::release`, ...), run
+every frame in the Layout phase and callable on an identifier.
+`Entity::update()` no longer exists.
+
+**Update:**
+
+- Delete calls to `widget->update()`. To refresh a widget after writing its
+  components by hand, call the widget's system, for example
+  `systems::Chip::apply(registry, chip->getIdentifier())`, or let the next
+  frame do it.
+- Move logic from your own `update()` overrides into a system
+  (see "Widget shape and how to add one" in `docs/ARCHITECTURE.md`).
+- A subclass of `entities::ButtonBase` must provide a variant system and
+  register its `apply` with `components::Button::setRestyle()`;
+  `applyStyleState()` and `applyGeometry()` no longer exist.
+
+## `components::Parent` is removed
+
+**Before:** `components::Parent` held an entity's parent, and only entities
+that had a parent carried one.
+
+**After:** `components::Hierarchy` holds the parent identifier, the child
+identifiers and the layer of every entity registered with a component
+registry. `ecs::Entity::setParent()` keeps the parent identifier and the child
+lists up to date.
+
+**Update:** read `components::Hierarchy::getParentIdentifier()` instead of
+`components::Parent`. Code that only used `Entity::getParent()` needs no
+change.
+
+## `Card::getActions()` returns the actions by value
+
+**Before:** `entities::Card::getActions()` returned a
+`const std::vector<std::shared_ptr<Button>> &`, a view into the card's own
+list.
+
+**After:** the card keeps no list of buttons: its component records their
+identifiers, and `getActions()` resolves them into a fresh vector on every
+call. Read `components::Card::getActionButtons()` when the identifiers
+themselves are what you need.
+
+**Update:**
+
+- Bind the result to a value or a `const &`, for example
+  `const auto actions = card->getActions();`. A non-const reference no
+  longer compiles.
+- Do not keep the reference as the card's storage: each call returns a new
+  vector.
+
+## A view no longer owns the entities passed to `setEntities()`
+
+**Before:** `entities::View::setEntities()` kept the `shared_ptr`s it was
+given, so a view kept its entities alive even when nothing else owned them.
+
+**After:** the view records their identifiers as layout children and parents
+them to itself; it keeps no pointer. Ownership follows the parent link: an
+entity that holds a reference to itself, as built widgets do, is owned by the
+view once parented, and any other entity must be owned by an entity registry
+or by the caller.
+
+**Update:** register the entities you pass to `setEntities()` with an entity
+registry, or keep owning them yourself. Builders already do this; only code
+that created entities by hand and dropped its own reference is affected.
+
 ## Entity `Director` classes are folded into their `Builder`
 
 **Before:** every entity had a `Builder` and a `Director`; presets were called
@@ -122,78 +240,6 @@ auto button = builder.makeButton(parent, "Save", onClick);
 **After:** `enum class Phase : std::size_t`. `ecs::Phase::Event` and the other
 enumerators are spelled the same; code that used a phase as an array index or
 printed it needs `static_cast<std::size_t>(phase)`.
-
-## `Application` takes its engine in the constructor
-
-**Before:** `Application<MyScene, MyScene> app(resources);` followed by
-`app.setEngine(std::move(engine));`. The default scene had to be repeated in
-the scene list, and calling `run()` before `setEngine()` dereferenced a null
-engine.
-
-**After:** `Application<MyScene> app(resources, std::move(engine));`. The
-first template argument is the default scene and every scene is listed once
-(`Application<Home, Settings>`); a repeated scene type no longer compiles. A
-null engine throws `std::invalid_argument`. `setEngine()` is gone.
-
-**Update:** Pass the engine to the constructor and remove the duplicated
-default scene from the template arguments.
-
-`Application::pollEvents()`, `update()`, `clear()` and `present()` were removed:
-they only forwarded to the engine and were not used by `run()`. Call
-`routine()` to run one frame.
-
-## Systems take `utility::Engine &`
-
-**Before:** engine-backed systems were constructed from a
-`std::unique_ptr<utility::Engine> &`.
-
-**After:** they take a `utility::Engine &`. `SceneManager` also takes the engine
-by reference in its constructor; `SceneManager::setEngine()` is gone.
-
-**Update:** Pass `*engine` when constructing a system yourself.
-
-## `SceneManager::switchToScene` runs the scene lifecycle
-
-**Before:** `switchToScene<T>()` only changed the active scene type.
-
-**After:** it calls `onExit()` on the current scene and `onEnter()` on the new
-one, like a transition requested with `Scene::goToScene<T>()`.
-
-## `application.hpp` no longer includes every system
-
-Core systems are registered by `systems::registerCoreSystems()`
-(`guillaume/systems/core_systems.hpp`). Include the header of any system you
-reference directly.
-
-## Theme accessors read the active theme
-
-`getShapeRadius()`, `getStateLayerAlpha()`, `getElevationToken()`,
-`getMotionDuration()`, `getActiveTypescale()` and `getActiveScheme()` now read
-`getActiveTheme()` instead of `defaultTheme`. Behavior is unchanged until you
-call `setActiveTheme()`. `getActiveColor(role)` replaces the
-`getActiveScheme().getColor(role).getColor()` chain.
-
-## Entity `Director` classes are folded into their `Builder`
-
-**Before:** every entity had a `Builder` and a `Director`; presets were called
-as `director.makeButton(builder, parent, ...)`, and scenes fetched directors
-with `getDirectorManager().getDirector<X::Director>()`.
-
-**After:** the presets are `Builder` members with the same names and the same
-remaining arguments: `builder.makeButton(parent, ...)`. `X::Director`,
-`ecs::EntityDirector`, `ecs::EntityDirectorManager` and
-`Scene::getDirectorManager()` are removed.
-
-**Update:** Drop the director variable and the `builder` argument:
-
-```cpp
-// Before
-auto &director = getDirectorManager().getDirector<Button::Director>();
-auto button = director.makeButton(builder, parent, "Save", onClick);
-
-// After
-auto button = builder.makeButton(parent, "Save", onClick);
-```
 
 ## `Application` takes its engine in the constructor
 
@@ -306,59 +352,6 @@ value.
 
 **After:** Both have default no-op implementations. Derived entities may still
 override them.
-
-## Widgets are created with `create()`; `Entity::initialize()` is removed
-
-**Before:** A widget was built in two steps: construct it, then call
-`initialize()` (the entity registry did it when the entity was added) so it
-could create its children.
-
-```cpp
-auto checkbox = std::make_shared<Checkbox>(registry, config, state, variant,
-                                           "Label");
-checkbox->initialize();
-```
-
-**After:** Constructors are private. `create()` takes the same arguments and
-returns the widget fully built. `Entity::initialize()` no longer exists and
-`EntityRegistry::addEntity()` no longer calls anything on the entity.
-
-```cpp
-auto checkbox = Checkbox::create(registry, config, state, variant, "Label");
-```
-
-**Update:**
-
-- Replace `std::make_shared<Widget>(...)` with `Widget::create(...)` and
-  delete the `initialize()` calls. Code that uses the builders needs no
-  change.
-- In your own entities, do in the constructor (or in your own factory) what
-  `initialize()` did.
-
-## `Entity::update()` is removed
-
-**Before:** `ecs::System::routine` called `update()` on an entity whose
-components had changed, then on its parent. Library widgets restyled and
-re-arranged themselves there.
-
-**After:** Systems are the only place behavior lives. Every library widget is
-a facade without fields; its rules are static functions of a system named
-after it (`systems::Checkbox::apply`, `systems::Button::release`, ...), run
-every frame in the Layout phase and callable on an identifier.
-`Entity::update()` no longer exists, and neither does the unused
-`components::Parent` (use `components::Hierarchy`).
-
-**Update:**
-
-- Delete calls to `widget->update()`. To refresh a widget after writing its
-  components by hand, call the widget's system, for example
-  `systems::Chip::apply(registry, chip->getIdentifier())`, or let the next
-  frame do it.
-- Move logic from your own `update()` overrides into a system
-  (see "Widget shape and how to add one" in `docs/ARCHITECTURE.md`).
-- A subclass of `entities::ButtonBase` must provide a variant system and
-  register its `apply` with `components::Button::setRestyle()`;
-  `applyStyleState()` and `applyGeometry()` no longer exist.
 
 **Update:** No change required; existing overrides continue to work.
 
