@@ -20,6 +20,7 @@ GUILLAUME is a C++ UI framework designed for modern desktop and extended reality
 - `cmake/` — `Docs.cmake`, `Sources.cmake` (explicit source list) and the package config template
 - `templates/` — `.tpp` template implementations, mirroring `headers/`
 - `third_party/` — vendored dependencies (do not edit)
+- `fonts/` — bundled font families, one directory per family (see below)
 - `benchmarks/` — benchmark harness (`BUILD_BENCHMARKS`)
 - `headers/` — GUILLAUME public headers under `guillaume/`
 - `sources/` — GUILLAUME implementation sources
@@ -107,6 +108,29 @@ cmake -S . -B build -DBUILD_DOCS=ON
 - **Tests**: GoogleTest comes from `third_party/googletest`; add every new test file to the explicit list in `tests/CMakeLists.txt`; `gtest_discover_tests()` registers the cases
 - **Options**: Use `option()` for user-configurable flags
 
+## Bundled assets
+
+- Download fonts from [fonts.google.com](https://fonts.google.com/) only: use
+  the "Download family" archive (the `GET /download?family=<Family>` page
+  builds it, or list it with `GET
+  /download/list?family=<Family>`). Do not take fonts from unrelated mirrors.
+- Keep one directory per family and flatten the archive's `static/` weights:
+  `fonts/<Family>/<Family>-<Weight>.ttf`, with the archive's spelling of the
+  weight (`Thin`, `ExtraLight`, `Light`, `Regular`, `Medium`, `SemiBold`,
+  `Bold`, `ExtraBold`, `Black`). Roboto lives in `fonts/Roboto/`.
+- Keep the license and readme the archive ships (`LICENSE.txt`, `OFL.txt`,
+  `README.txt`) next to the font files. Roboto's 2026 archive is OFL (it used
+  to be Apache-2.0); Material Symbols is Apache-2.0; most other families are
+  OFL.
+- The library installs `fonts/` through the root `CMakeLists.txt`
+  (`install(DIRECTORY .../fonts/ ...)`), so new families ship with the package
+  automatically.
+- The library only bundles the upright Roboto family, because the Material 3
+  typescale has no italic token. A new family needs an entry in
+  `theme::fontPath()` (`bundledFamily` in `sources/theme/typescale.cpp`) and
+  its directory under `fonts/`; unknown families fall back to Roboto with one
+  warning per name.
+
 ## Editing boundaries
 
 - **Do not edit**:
@@ -121,6 +145,14 @@ cmake -S . -B build -DBUILD_DOCS=ON
   - Changing C++ standard, CMake minimum version, or compiler flags
   - Adding new external dependencies or changing dependency versions
   - Changing public API that affects ABI (virtual methods, class layouts)
+
+### Approved exceptions
+
+These changes are already agreed and may be made without asking again:
+
+- The SQLite thread-safety option for #142.
+- Release and CI workflow changes of #27 and #136.
+- Editing `AGENTS.md` for asset and tooling decisions.
 
 ## Change checklist
 

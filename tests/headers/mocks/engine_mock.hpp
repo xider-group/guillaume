@@ -80,6 +80,8 @@ namespace guillaume::tests
 		};	  ///< measureText calls
 		mutable std::string
 			lastMeasuredContent;	///< Content of the last measured text
+		mutable std::string
+			lastMeasuredFontPath;	 ///< Font path of the last measured text
 		utility::graphic::ViewF view {};	///< Returned by getView
 
 		std::size_t clearCallCount { 0 };			///< clear calls
@@ -147,7 +149,8 @@ namespace guillaume::tests
 			measureText(const utility::graphic::Text &text) const override
 		{
 			++measureTextCallCount;
-			lastMeasuredContent = text.getContent();
+			lastMeasuredContent	 = text.getContent();
+			lastMeasuredFontPath = text.getFontFamily();
 			return textMeasurement;
 		}
 

@@ -140,7 +140,10 @@ Current defaults:
 - `components::Text` font size 24 (`headers/guillaume/components/text.hpp:44`).
 - `entities::Text` builder 24 and opaque white (`sources/entities/text.cpp:48-49`).
 - `entities::Icon` builder 24 and opaque white (`sources/entities/icon.cpp:49-50`).
-- Only `fonts/Roboto-Regular.ttf` is shipped, so the M3 medium weight (500) cannot be rendered.
+- At audit time only `fonts/Roboto-Regular.ttf` was shipped, so the M3 medium
+  weight (500) could not be rendered; #301 now ships the nine upright Roboto
+  weights under `fonts/Roboto/` and `theme::fontPath(family, weight)` resolves
+  them.
 
 Thirty-three `buildText(...)` call sites pass raw sizes. Examples: 22 for dialog/sheet/app-bar titles (`dialog.cpp:190`, `side_sheet.cpp:197`, `app_bar.cpp:159`, `bottom_sheet.cpp:251`), 16 for list headlines (`list.cpp:182`), 14 for labels (`button_base.cpp:370`, `menu.cpp:191`, `snackbar.cpp:169`), 12 for supporting text (`text_field.cpp:266`), and off-scale 45 for clock digits (`time_picker.cpp:264-272`).
 

@@ -71,9 +71,11 @@ Limits of the isolation:
 
 `theme::Typescale` maps the 15 M3 roles plus `Default` to a `TypeToken`
 (family, weight, size, line height, letter spacing), with the Paper baseline
-values. `theme::fontPath(weight)` selects the bundled Roboto Regular or Medium
-file; `TextRender` and `MeasureText` use it, and `MeasureText` grows the bound
-to the role line height.
+values. `theme::fontPath(family, weight)` resolves the bundled file
+`fonts/<Family>/<Family>-<Weight>.ttf` (Roboto ships every upright weight from
+Thin 100 to Black 900, no italics); unknown families fall back to Roboto with
+one warning. `TextRender` and `MeasureText` use it, and `MeasureText` grows the
+bound to the role line height.
 
 `entities::Text` resolves its role on every update, so changing a token
 restyles existing texts:

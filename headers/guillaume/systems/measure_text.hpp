@@ -55,12 +55,16 @@ namespace guillaume::systems
 		theme::FontWeight fontWeight {
 			theme::FontWeight::Regular
 		};	  ///< Font weight, which selects the font file measured with
+		std::string fontFamily {
+			"Roboto"
+		};	  ///< Font family, which selects the font directory measured
+			  ///< with
 
 		/**
 		 * @brief Compare two keys field by field.
 		 * @param other The key to compare with.
-		 * @return True when content, font size and font weight are all
-		 * equal.
+		 * @return True when content, font size, font weight and font
+		 * family are all equal.
 		 */
 		bool operator==(const MeasureTextCacheKey &other) const
 		{
@@ -71,6 +75,9 @@ namespace guillaume::systems
 				return false;
 			}
 			if (fontWeight != other.fontWeight) {
+				return false;
+			}
+			if (fontFamily != other.fontFamily) {
 				return false;
 			}
 			return true;
@@ -88,7 +95,7 @@ namespace guillaume::systems
 
 		/**
 		 * @brief Order two keys by content, then font size, then font
-		 * weight.
+		 * weight, then font family.
 		 * @param other The key to compare with.
 		 * @return True when this key sorts before @p other.
 		 */
@@ -100,7 +107,10 @@ namespace guillaume::systems
 			if (fontSize != other.fontSize) {
 				return fontSize < other.fontSize;
 			}
-			return fontWeight < other.fontWeight;
+			if (fontWeight != other.fontWeight) {
+				return fontWeight < other.fontWeight;
+			}
+			return fontFamily < other.fontFamily;
 		}
 	};
 
@@ -110,8 +120,8 @@ namespace guillaume::systems
 	 *
 	 * Runs in the Measure phase on entities with Text, Bound, Transform and
 	 * Color.
-	 * - Reads: the string, font size, font weight and line height of
-	 *   components::Text.
+	 * - Reads: the string, font family, font size, font weight and line
+	 *   height of components::Text.
 	 * - Writes: components::Bound. The width is the measured width; the
 	 *   height is the measured height or the line height of the Text,
 	 *   whichever is larger.
@@ -126,7 +136,7 @@ namespace guillaume::systems
 	 *   hand does not survive.
 	 * - systems::Typography is registered before this system, in the same
 	 *   phase, so a text styled by a type-scale role is measured with the
-	 *   font size and weight of that role.
+	 *   font family, size and weight of that role.
 	 * - A text whose content changes every frame (a counter, a clock) adds
 	 *   one entry per distinct string. When the cache holds
 	 *   MaxCacheEntries sizes it is emptied before the next one is stored,

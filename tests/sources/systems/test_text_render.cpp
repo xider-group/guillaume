@@ -364,3 +364,19 @@ TEST_F(TextRenderFixture, RecreatesRenderObjectWhenContentReturns)
 	EXPECT_EQ(textRenderSystem.size(), 1);
 	EXPECT_EQ(renderableText(enginePtr->lastCreated()), "Back again");
 }
+
+TEST_F(TextRenderFixture, UsesTheFamilyAndWeightOfTheText)
+{
+	componentRegistry
+		.getComponent<guillaume::components::Text>(entityIdentifier)
+		.setTypeToken(guillaume::theme::TypeToken {
+			"Roboto", guillaume::theme::FontWeight::SemiBold, 14.0f, 20.0f,
+			0.0f });
+
+	textRenderSystem.update(entityIdentifier);
+
+	auto renderable = std::dynamic_pointer_cast<utility::graphic::Text>(
+		enginePtr->lastCreated());
+	ASSERT_NE(renderable, nullptr);
+	EXPECT_EQ(renderable->getFontFamily(), "fonts/Roboto/Roboto-SemiBold.ttf");
+}

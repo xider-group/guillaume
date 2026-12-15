@@ -30,8 +30,15 @@ Versions follow the calendar scheme described in
   `ScopedActiveTheme` makes a theme the active one for the duration of a
   scope, and `Application` uses it for every frame (#146).
 - `getActiveSchemeRole()` returns which of the six schemes is in use.
+- `theme::FontWeight` names the nine upright Roboto weights, Thin 100 through
+  Black 900.
+- `theme::fontPath(family, weight)` and `components::Text`'s font family:
+  `systems::MeasureText` and `systems::TextRender` resolve and use the family
+  of the text instead of ignoring it. Unknown families fall back to Roboto
+  with one warning per name.
 
 ### Changed
+
 
 - The active theme and the selected scheme are a frame-scoped view of the
   running application: `getActiveTheme()`, `getActiveColor()`,
@@ -40,6 +47,21 @@ Versions follow the calendar scheme described in
   frame. Two applications no longer share a theme; a new application copies
   the theme and scheme active at construction, so calling `setActiveTheme()`
   and `setActiveScheme()` before building it keeps working (#146).
+
+- **Breaking:** the bundled fonts moved from `fonts/Roboto-Regular.ttf` and
+  `fonts/Roboto-Medium.ttf` to `fonts/<Family>/<Family>-<Weight>.ttf`, for
+  instance `fonts/Roboto/Roboto-Regular.ttf`; the resource root must contain
+  the new layout. `theme::fontPath(weight)` became
+  `theme::fontPath(family, weight)`. The library now ships the whole upright
+  Roboto family (Thin, ExtraLight, Light, Regular, Medium, SemiBold, Bold,
+  ExtraBold, Black); there is no italic because the typescale has no italic
+  token.
+
+### Fixed
+
+
+- `theme::TypeToken::fontFamily` is read by text measurement and rendering
+  instead of being ignored (#301).
 
 ## [2026.7.1] - 2026-12-06
 

@@ -65,7 +65,7 @@ namespace
 			// code point is there to ask for a glyph Roboto does not cover.
 			systemIo.files[GLYPH_CODEPOINTS_PATH] = "home 41\nthai e01\n";
 			systemIo.addFileFromDisk(GLYPH_FONT_PATH,
-									 "fonts/Roboto-Regular.ttf");
+									 "fonts/Roboto/Roboto-Regular.ttf");
 			ressourceProvider =
 				std::make_shared<utility::RessourceProvider>(systemIo);
 			glyphRender = std::make_unique<guillaume::systems::GlyphRender>(

@@ -22,7 +22,11 @@
 
 #include "guillaume/theme/typescale.hpp"
 
+#include <mutex>
 #include <stdexcept>
+#include <unordered_set>
+
+#include <utility/logging/default_logger.hpp>
 
 namespace guillaume::theme
 {
@@ -47,13 +51,79 @@ namespace guillaume::theme
 			result.letterSpacing = letterSpacing;
 			return result;
 		}
+
+		/**
+		 * @brief The file-name suffix of a weight.
+		 * @param weight The font weight.
+		 * @return The suffix used in the bundled file names; an unknown
+		 * numeric weight maps to Regular.
+		 */
+		const char *weightSuffix(FontWeight weight)
+		{
+			switch (weight) {
+				case FontWeight::Thin:
+					return "Thin";
+				case FontWeight::ExtraLight:
+					return "ExtraLight";
+				case FontWeight::Light:
+					return "Light";
+				case FontWeight::Regular:
+					return "Regular";
+				case FontWeight::Medium:
+					return "Medium";
+				case FontWeight::SemiBold:
+					return "SemiBold";
+				case FontWeight::Bold:
+					return "Bold";
+				case FontWeight::ExtraBold:
+					return "ExtraBold";
+				case FontWeight::Black:
+					return "Black";
+			}
+			return "Regular";
+		}
+
+		/**
+		 * @brief The directory name of a family bundled with the library.
+		 *
+		 * Roboto is the only bundled family. Add a family here when its
+		 * files are added under `fonts/`, so its name resolves instead of
+		 * falling back to Roboto.
+		 *
+		 * @param family The requested family; empty means Roboto.
+		 * @return The bundled family to use.
+		 */
+		const std::string &bundledFamily(const std::string &family)
+		{
+			static const std::string roboto("Roboto");
+			if (family.empty() || family == roboto) {
+				return roboto;
+			}
+
+			// Warn once per unknown name. The Roboto path above takes no
+			// lock, so the common case stays cheap.
+			static std::mutex mutex;
+			static std::unordered_set<std::string> warnedFamilies;
+			bool firstWarning = false;
+			{
+				std::lock_guard<std::mutex> lock(mutex);
+				firstWarning = warnedFamilies.insert(family).second;
+			}
+			if (firstWarning) {
+				static utility::logging::DefaultLogger logger(
+					"theme::fontPath");
+				logger.warning() << "Unknown font family '" << family
+								 << "', falling back to Roboto";
+			}
+			return roboto;
+		}
 	}	 // namespace
 
-	const std::string &fontPath(FontWeight weight)
+	std::string fontPath(const std::string &family, FontWeight weight)
 	{
-		static const std::string regular("fonts/Roboto-Regular.ttf");
-		static const std::string medium("fonts/Roboto-Medium.ttf");
-		return weight == FontWeight::Medium ? medium : regular;
+		const std::string &resolved = bundledFamily(family);
+		return "fonts/" + resolved + "/" + resolved + "-" + weightSuffix(weight)
+			+ ".ttf";
 	}
 
 	Typescale::Typescale(void)

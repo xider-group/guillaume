@@ -104,8 +104,9 @@ if(NOT BUILD_DOCS_ONLY)
     install(DIRECTORY ${HEADERS_DIR}/ DESTINATION ${CMAKE_INSTALL_INCLUDEDIR})
     install(DIRECTORY ${TEMPLATES_DIR}/ DESTINATION ${CMAKE_INSTALL_INCLUDEDIR})
 
-    # The bundled Roboto fonts are loaded at runtime as `fonts/<file>` through
-    # the application's resource provider, so ship them with the package.
+    # The bundled fonts are loaded at runtime as
+    # `fonts/<Family>/<Family>-<Weight>.ttf` through the application's resource
+    # provider, so ship them with the package.
     install(DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}/fonts/
         DESTINATION ${CMAKE_INSTALL_DATADIR}/${PROJECT_NAME}/fonts
     )

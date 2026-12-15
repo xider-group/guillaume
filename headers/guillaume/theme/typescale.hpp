@@ -65,12 +65,23 @@ namespace guillaume::theme
 	};
 
 	/**
-	 * @brief Font weights available to the typescale. The value is the
-	 * usual numeric weight (400 regular, 500 medium).
+	 * @brief Font weights available to the typescale: the nine upright
+	 * weights of the bundled Roboto family.
+	 *
+	 * The value is the usual numeric CSS weight. `fontPath` maps it to the
+	 * static font file that ships with the library. There is no italic
+	 * weight: the Material 3 typescale has no italic token.
 	 */
 	enum class FontWeight : std::uint16_t {
-		Regular = 400,	  ///< Roboto Regular.
-		Medium	= 500	  ///< Roboto Medium.
+		Thin	   = 100,	 ///< Roboto Thin.
+		ExtraLight = 200,	 ///< Roboto ExtraLight.
+		Light	   = 300,	 ///< Roboto Light.
+		Regular	   = 400,	 ///< Roboto Regular.
+		Medium	   = 500,	 ///< Roboto Medium.
+		SemiBold   = 600,	 ///< Roboto SemiBold.
+		Bold	   = 700,	 ///< Roboto Bold.
+		ExtraBold  = 800,	 ///< Roboto ExtraBold.
+		Black	   = 900	 ///< Roboto Black.
 	};
 
 	/**
@@ -93,13 +104,22 @@ namespace guillaume::theme
 	};
 
 	/**
-	 * @brief Get the font file shipped with the library for a weight.
+	 * @brief Get the font file shipped with the library for a family and a
+	 * weight.
+	 *
+	 * The bundled layout is `fonts/<Family>/<Family>-<Weight>.ttf`, where
+	 * `<Weight>` is `Thin`, `ExtraLight`, `Light`, `Regular`, `Medium`,
+	 * `SemiBold`, `Bold`, `ExtraBold` or `Black`. Only the Roboto family is
+	 * bundled today, so any other family falls back to Roboto and logs a
+	 * warning once per unknown family name.
+	 *
+	 * @param family The font family name, for instance the
+	 * TypeToken::fontFamily of a role. Empty means Roboto.
 	 * @param weight The font weight.
 	 * @return The path of the font file, relative to the resource root:
-	 * `fonts/Roboto-Medium.ttf` for `Medium`, `fonts/Roboto-Regular.ttf`
-	 * otherwise.
+	 * `fonts/Roboto/Roboto-Medium.ttf` for Roboto at Medium.
 	 */
-	const std::string &fontPath(FontWeight weight);
+	std::string fontPath(const std::string &family, FontWeight weight);
 
 	/**
 	 * @brief The text styles of a theme: one TypeToken per TypeRole.
