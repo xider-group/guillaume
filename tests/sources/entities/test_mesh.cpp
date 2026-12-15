@@ -28,6 +28,9 @@
 #include <string>
 
 #include <utility/ressource_provider.hpp>
+#include <algorithm>
+#include <limits>
+#include <utility/graphic/color.hpp>
 
 #include "guillaume/components/bound.hpp"
 #include "guillaume/components/mesh.hpp"
@@ -40,6 +43,7 @@
 #include "guillaume/systems/measure_mesh.hpp"
 #include "guillaume/systems/mesh_render.hpp"
 
+#include "guillaume/entities/view.hpp"
 #include "mocks/engine_mock.hpp"
 #include "mocks/fake_system_io.hpp"
 
@@ -83,6 +87,24 @@ namespace guillaume::entities::tests
 				return guillaume::tests::FakeSystemIO::add(path);
 			}
 		};
+
+		/**
+		 * @brief Get the smallest Z of the world-space vertices of a mesh
+		 * renderable.
+		 * @param renderable The renderable to scan.
+		 * @return The smallest Z, or the largest float when it has no
+		 * vertex.
+		 */
+		float minimumVertexZ(const guillaume::MeshRenderable &renderable)
+		{
+			float minimum = std::numeric_limits<float>::max();
+			for (const auto &mesh: renderable.getMeshes()) {
+				for (const auto &vertex: mesh->getVertices()) {
+					minimum = (std::min)(minimum, vertex.getPosition().getZ());
+				}
+			}
+			return minimum;
+		}
 
 	}	 // namespace
 
@@ -301,6 +323,76 @@ namespace guillaume::entities::tests
 		EXPECT_EQ(enginePtr->updateObjectCallCount, 1);
 		EXPECT_EQ(enginePtr->countCreated<guillaume::MeshRenderable>(), 1);
 		modelRender.unbindComponentRegistry();
+	}
+
+	TEST_F(TestMesh, MeshRenderKeepsRotatedModelInFrontOfItsPage)
+	{
+		auto engineMock = std::make_unique<guillaume::tests::EngineMock>();
+		guillaume::tests::EngineMock *enginePtr = engineMock.get();
+		std::unique_ptr<utility::Engine> engine = std::move(engineMock);
+
+		guillaume::tests::FakeSystemIO systemIo;
+		systemIo.addFileFromDisk("teapot.obj", DEFAULT_MODEL_ASSET);
+		systemIo.addFileFromDisk(MODEL_TEXTURE_PATH, DEFAULT_TEXTURE_ASSET);
+		auto ressourceProvider =
+			std::make_shared<utility::RessourceProvider>(systemIo);
+
+		guillaume::systems::MeasureMesh measureMesh(ressourceProvider);
+		guillaume::systems::MeshRender modelRender(ressourceProvider, *engine);
+
+		ecs::ComponentRegistry registry;
+		auto model = entities::Mesh::create(registry, "teapot.obj");
+		model->setFitSize(100.0f);
+		const auto identifier = model->getIdentifier();
+
+		// An opaque page at Z 0, with the fitted model as its only child.
+		// The page is flat: everything it shows must stay in front of it.
+		const float pageZ = 0.0f;
+		auto page		  = entities::View::create(
+			registry,
+			utility::graphic::PoseF(
+				utility::graphic::PositionF(0.0f, 0.0f, pageZ),
+				utility::graphic::OrientationF()),
+			utility::graphic::Color32Bit(255, 255, 255, 255), 0.0f,
+			entities::View::Axis::Vertical,
+			entities::View::MainAxisAlignment::Start,
+			entities::View::CrossAxisAlignment::Start, 0.0f, 0.0f, true, 400.0f,
+			true, 300.0f, { model });
+		ASSERT_NE(page, nullptr);
+
+		measureMesh.bindComponentRegistry(registry);
+		measureMesh.update(identifier);
+
+		modelRender.bindComponentRegistry(registry);
+		modelRender.update(identifier);
+
+		auto upright = std::dynamic_pointer_cast<guillaume::MeshRenderable>(
+			enginePtr->lastCreated());
+		ASSERT_NE(upright, nullptr);
+
+		// Yaw 180: the model's own forward now points at the page, but its
+		// depth offset must still follow the page normal.
+		auto &transform =
+			registry.getComponent<components::Transform>(identifier);
+		auto pose = transform.getPose();
+		pose.setOrientation(
+			utility::graphic::OrientationF(0.0f, 1.0f, 0.0f, 0.0f));
+		transform.setPose(pose);
+		modelRender.update(identifier);
+
+		auto flipped = std::dynamic_pointer_cast<guillaume::MeshRenderable>(
+			enginePtr->lastUpdate());
+		ASSERT_NE(flipped, nullptr);
+
+		// Issue #277 reported this for a fitted model: yaw 0 put it at
+		// Z +17.4..+71.4 while yaw 180 put it at Z -65.4..-11.5, behind
+		// the page at Z 0, because the offset followed the model's own
+		// rotated forward.
+		EXPECT_GT(minimumVertexZ(*upright), pageZ);
+		EXPECT_GT(minimumVertexZ(*flipped), pageZ);
+
+		modelRender.unbindComponentRegistry();
+		measureMesh.unbindComponentRegistry();
 	}
 
 }	 // namespace guillaume::entities::tests
