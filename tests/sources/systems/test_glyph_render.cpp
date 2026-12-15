@@ -20,8 +20,10 @@
  SOFTWARE.
  */
 
+#include <algorithm>
 #include <memory>
 #include <string>
+#include <vector>
 
 #include <utility/system_io/default_system_io.hpp>
 
@@ -47,6 +49,35 @@ namespace
 		"fonts/Material_Symbols_Outlined/"
 		"MaterialSymbolsOutlined[FILL,GRAD,opsz,wght].codepoints";
 
+	const std::string ROUNDED_GLYPH_FONT_PATH =
+		"fonts/Material_Symbols_Rounded/"
+		"MaterialSymbolsRounded-VariableFont_FILL,GRAD,opsz,wght.ttf";
+
+	const std::string ROUNDED_GLYPH_CODEPOINTS_PATH =
+		"fonts/Material_Symbols_Rounded/"
+		"MaterialSymbolsRounded[FILL,GRAD,opsz,wght].codepoints";
+
+	const std::string SHARP_GLYPH_FONT_PATH =
+		"fonts/Material_Symbols_Sharp/"
+		"MaterialSymbolsSharp-VariableFont_FILL,GRAD,opsz,wght.ttf";
+
+	const std::string SHARP_GLYPH_CODEPOINTS_PATH =
+		"fonts/Material_Symbols_Sharp/"
+		"MaterialSymbolsSharp[FILL,GRAD,opsz,wght].codepoints";
+
+	/**
+	 * @brief One style and the assets it must use.
+	 *
+	 * The code point of "home" differs per style, so the content of the
+	 * renderable proves which table was read.
+	 */
+	struct StyleCase {
+		guillaume::components::Glyph::Style style;
+		std::string fontPath;
+		std::string codePointsPath;
+		std::string content;
+	};
+
 	class GlyphRenderFixture: public guillaume::systems::tests::TestGlyphRender
 	{
 		protected:
@@ -61,10 +92,16 @@ namespace
 		void SetUp(void) override
 		{
 			// The library does not bundle Material Symbols: fake the code
-			// point table and stand Roboto in for the icon font. The Thai
+			// point tables and stand Roboto in for the icon fonts. The Thai
 			// code point is there to ask for a glyph Roboto does not cover.
 			systemIo.files[GLYPH_CODEPOINTS_PATH] = "home 41\nthai e01\n";
+			systemIo.files[ROUNDED_GLYPH_CODEPOINTS_PATH] = "home 42\n";
+			systemIo.files[SHARP_GLYPH_CODEPOINTS_PATH]	  = "home 43\n";
 			systemIo.addFileFromDisk(GLYPH_FONT_PATH,
+									 "fonts/Roboto/Roboto-Regular.ttf");
+			systemIo.addFileFromDisk(ROUNDED_GLYPH_FONT_PATH,
+									 "fonts/Roboto/Roboto-Regular.ttf");
+			systemIo.addFileFromDisk(SHARP_GLYPH_FONT_PATH,
 									 "fonts/Roboto/Roboto-Regular.ttf");
 			ressourceProvider =
 				std::make_shared<utility::RessourceProvider>(systemIo);
@@ -80,10 +117,7 @@ namespace
 			componentRegistry.addComponent<guillaume::components::Color>(
 				entityIdentifier);
 
-			componentRegistry
-				.getComponent<guillaume::components::Glyph>(entityIdentifier)
-				.setName("home")
-				.setFontSize(24.0f);
+			glyph().setName("home").setFontSize(24.0f);
 
 			glyphRender->bindComponentRegistry(componentRegistry);
 		}
@@ -91,6 +125,43 @@ namespace
 		void TearDown(void) override
 		{
 			glyphRender->unbindComponentRegistry();
+		}
+
+		guillaume::components::Glyph &glyph(void)
+		{
+			return componentRegistry.getComponent<guillaume::components::Glyph>(
+				entityIdentifier);
+		}
+
+		guillaume::components::Bound &bound(void)
+		{
+			return componentRegistry.getComponent<guillaume::components::Bound>(
+				entityIdentifier);
+		}
+
+		std::shared_ptr<utility::graphic::Renderable> lastRenderable(void)
+		{
+			if (!engine->updatedObjects.empty()) {
+				return engine->updatedObjects.back();
+			}
+			if (!engine->createdObjects.empty()) {
+				return engine->createdObjects.back();
+			}
+			return nullptr;
+		}
+
+		bool wasRequested(const std::string &path) const
+		{
+			return std::find(systemIo.requestedPaths.begin(),
+							 systemIo.requestedPaths.end(), path)
+				!= systemIo.requestedPaths.end();
+		}
+
+		std::size_t requestCount(const std::string &path) const
+		{
+			return static_cast<std::size_t>(
+				std::count(systemIo.requestedPaths.begin(),
+						   systemIo.requestedPaths.end(), path));
 		}
 	};
 
@@ -349,4 +420,134 @@ TEST_F(GlyphRenderFixture, MeasureCacheStaysBounded)
 	measureGlyph.unbindComponentRegistry();
 
 	EXPECT_EQ(measureGlyph.size(), 10U);
+}
+
+TEST_F(GlyphRenderFixture, OutlinedIsTheDefaultStyle)
+{
+	EXPECT_EQ(glyph().getStyle(),
+			  guillaume::components::Glyph::Style::Outlined);
+
+	glyphRender->update(entityIdentifier);
+
+	auto text =
+		std::dynamic_pointer_cast<utility::graphic::Text>(lastRenderable());
+	ASSERT_NE(text, nullptr);
+	EXPECT_EQ(text->getFontFamily(), GLYPH_FONT_PATH);
+}
+
+TEST_F(GlyphRenderFixture, RendersEachStyleWithItsOwnFontAndCodePoints)
+{
+	const std::vector<StyleCase> cases {
+		{ guillaume::components::Glyph::Style::Outlined, GLYPH_FONT_PATH,
+		  GLYPH_CODEPOINTS_PATH, "A" },
+		{ guillaume::components::Glyph::Style::Rounded, ROUNDED_GLYPH_FONT_PATH,
+		  ROUNDED_GLYPH_CODEPOINTS_PATH, "B" },
+		{ guillaume::components::Glyph::Style::Sharp, SHARP_GLYPH_FONT_PATH,
+		  SHARP_GLYPH_CODEPOINTS_PATH, "C" },
+	};
+
+	for (const auto &styleCase: cases) {
+		glyph().setStyle(styleCase.style);
+		glyphRender->update(entityIdentifier);
+
+		auto text =
+			std::dynamic_pointer_cast<utility::graphic::Text>(lastRenderable());
+		ASSERT_NE(text, nullptr);
+		EXPECT_EQ(text->getFontFamily(), styleCase.fontPath);
+		EXPECT_EQ(text->getContent(), styleCase.content);
+		EXPECT_TRUE(wasRequested(styleCase.fontPath));
+		EXPECT_TRUE(wasRequested(styleCase.codePointsPath));
+	}
+}
+
+TEST_F(GlyphRenderFixture, RequestsTheAssetsOfAStyleOnlyOnce)
+{
+	const std::vector<StyleCase> cases {
+		{ guillaume::components::Glyph::Style::Outlined, GLYPH_FONT_PATH,
+		  GLYPH_CODEPOINTS_PATH, "A" },
+		{ guillaume::components::Glyph::Style::Rounded, ROUNDED_GLYPH_FONT_PATH,
+		  ROUNDED_GLYPH_CODEPOINTS_PATH, "B" },
+		{ guillaume::components::Glyph::Style::Sharp, SHARP_GLYPH_FONT_PATH,
+		  SHARP_GLYPH_CODEPOINTS_PATH, "C" },
+	};
+
+	for (const auto &styleCase: cases) {
+		glyph().setStyle(styleCase.style);
+		glyphRender->update(entityIdentifier);
+	}
+
+	// Coming back to a style must reuse the font and the table loaded the
+	// first time.
+	for (const auto &styleCase: cases) {
+		glyph().setStyle(styleCase.style);
+		glyphRender->update(entityIdentifier);
+
+		EXPECT_EQ(requestCount(styleCase.fontPath), 1U);
+		EXPECT_EQ(requestCount(styleCase.codePointsPath), 1U);
+	}
+}
+
+TEST_F(GlyphRenderFixture, ChangingTheStyleReRenders)
+{
+	glyphRender->update(entityIdentifier);
+	componentRegistry.resetChangedFlags();
+	ASSERT_FALSE(componentRegistry.hasChanged(entityIdentifier));
+
+	glyph().setStyle(guillaume::components::Glyph::Style::Sharp);
+
+	EXPECT_TRUE(componentRegistry.hasChanged(entityIdentifier));
+
+	glyphRender->update(entityIdentifier);
+
+	EXPECT_EQ(engine->createObjectCallCount, 1U);
+	EXPECT_EQ(engine->updateObjectCallCount, 1U);
+
+	auto text =
+		std::dynamic_pointer_cast<utility::graphic::Text>(engine->lastUpdate());
+	ASSERT_NE(text, nullptr);
+	EXPECT_EQ(text->getFontFamily(), SHARP_GLYPH_FONT_PATH);
+}
+
+TEST_F(GlyphRenderFixture, MeasureUsesTheFontAndCodePointsOfTheStyle)
+{
+	guillaume::systems::MeasureGlyph measureGlyph { ressourceProvider,
+													*engine };
+	measureGlyph.bindComponentRegistry(componentRegistry);
+	engine->textMeasurement = { 12.0f, 34.0f };
+
+	glyph().setStyle(guillaume::components::Glyph::Style::Rounded);
+	measureGlyph.update(entityIdentifier);
+
+	measureGlyph.unbindComponentRegistry();
+
+	EXPECT_EQ(engine->lastMeasuredFontPath, ROUNDED_GLYPH_FONT_PATH);
+	EXPECT_EQ(engine->lastMeasuredContent, "B");
+	EXPECT_FLOAT_EQ(bound().getWidth(), 12.0f);
+	EXPECT_FLOAT_EQ(bound().getHeight(), 34.0f);
+}
+
+TEST_F(GlyphRenderFixture, ChangingTheStyleReMeasures)
+{
+	guillaume::systems::MeasureGlyph measureGlyph { ressourceProvider,
+													*engine };
+	measureGlyph.bindComponentRegistry(componentRegistry);
+	engine->textMeasurement = { 24.0f, 24.0f };
+
+	measureGlyph.update(entityIdentifier);
+	componentRegistry.resetChangedFlags();
+
+	glyph().setStyle(guillaume::components::Glyph::Style::Sharp);
+
+	EXPECT_TRUE(componentRegistry.hasChanged(entityIdentifier));
+
+	measureGlyph.update(entityIdentifier);
+
+	measureGlyph.unbindComponentRegistry();
+
+	// The style is part of the cache key: the second style is measured
+	// instead of reusing the Outlined size.
+	EXPECT_EQ(engine->measureTextCallCount, 2U);
+	EXPECT_EQ(measureGlyph.size(), 2U);
+	EXPECT_EQ(engine->lastMeasuredFontPath, SHARP_GLYPH_FONT_PATH);
+	EXPECT_EQ(engine->lastMeasuredContent, "C");
 }

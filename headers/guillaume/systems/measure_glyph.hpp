@@ -23,6 +23,7 @@
 #pragma once
 
 #include <cstddef>
+#include <map>
 #include <memory>
 #include <string>
 
@@ -125,15 +126,26 @@ namespace guillaume::systems
 	 * - A name that is not in the code point table, or a missing table, is
 	 *   measured as the character `?`, which is also what
 	 *   systems::GlyphRender draws.
-	 * - When the icon font cannot be loaded the system does nothing and the
-	 *   Bound keeps its value.
-	 * - Every style is measured with the same font file (the outlined
-	 *   one).
+	 * - The style of the Glyph chooses the Material Symbols family:
+	 *   Outlined (the default), Rounded or Sharp. The system loads the font
+	 *   and the code point table of a style the first time the style is
+	 *   measured, from `fonts/Material_Symbols_<Family>/`, and keeps them
+	 *   for the following frames.
+	 * - When the font of a style cannot be loaded, icons of that style are
+	 *   not measured and their Bound keeps its value; the other styles keep
+	 *   working.
+	 * - The library bundles only Roboto, so an application provides the
+	 *   three Material Symbols directories, as the evan example does. Each
+	 *   one contains the variable font
+	 *   `MaterialSymbols<Family>-VariableFont_FILL,GRAD,opsz,wght.ttf` and
+	 *   the `MaterialSymbols<Family>[FILL,GRAD,opsz,wght].codepoints`
+	 *   table; see guillaume::systems::glyph::assetPaths().
 	 * - When the cache holds MaxCacheEntries sizes it is emptied before the
 	 *   next one is stored, so it cannot grow without bound; the icons
 	 *   still shown are measured again once.
 	 *
 	 * @see components::Glyph, systems::GlyphRender
+	 * @see guillaume::systems::glyph::assetPaths
 	 * @see MeasureGlyphCacheKey
 	 */
 	class MeasureGlyph:
@@ -142,17 +154,27 @@ namespace guillaume::systems
 								 components::Transform, components::Color>
 	{
 		private:
+		/**
+		 * @brief Loaded assets of one Material Symbols style.
+		 */
+		struct StyleAssets {
+			std::string fontPath;		   ///< Path of the variable font file
+			std::string codePointsPath;	   ///< Path of the name to code point
+										   ///< table
+			std::shared_ptr<utility::graphic::CodePoints>
+				codePoints;	   ///< Table of the style, or nullptr when the
+							   ///< file could not be loaded
+			bool attempted { false };	 ///< Whether loading was already tried
+			bool hasFont { false };		 ///< Whether the font of the style
+										 ///< could be loaded
+		};
+
 		std::shared_ptr<utility::RessourceProvider>
-			_ressourceProvider;		 ///< Provider the icon font and the code
-									 ///< point table are loaded from
+			_ressourceProvider;		 ///< Provider the icon fonts and the code
+									 ///< point tables are loaded from
 		utility::Engine &_engine;	 ///< Engine asked to measure the icons
-		std::string _defaultFontPath;	 ///< Path of the icon font file
-		std::string _glyphCodePath;	   ///< Path of the file mapping icon names
-									   ///< to code points
-		std::shared_ptr<utility::graphic::CodePoints>
-			_codePoints;	///< Icon name to code point table, or nullptr
-							///< when the file could not be loaded
-		bool _hasFont { false };	///< Whether the icon font could be loaded
+		std::map<components::Glyph::Style, StyleAssets>
+			_styles;	///< Font, table and load state of every style
 
 		public:
 		/**
@@ -162,12 +184,13 @@ namespace guillaume::systems
 		static constexpr std::size_t MaxCacheEntries = 1024;
 
 		/**
-		 * @brief Create the system in the Measure phase and load the icon
-		 * font and its code point table.
+		 * @brief Create the system in the Measure phase.
 		 *
-		 * A missing font or table is logged and does not throw.
-		 * @param ressourceProvider Provider used to load the font and the
-		 * table. Must not be null.
+		 * The assets of a style are loaded on the first icon measured with
+		 * it, not here. A missing font or table is logged and does not
+		 * throw.
+		 * @param ressourceProvider Provider used to load the fonts and the
+		 * tables. Must not be null.
 		 * @param engine The engine asked to measure the icons. It must
 		 * outlive the system.
 		 */

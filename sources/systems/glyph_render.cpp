@@ -24,6 +24,7 @@
 
 #include "guillaume/systems/glyph_render.hpp"
 
+#include "guillaume/systems/glyph_style.hpp"
 #include "guillaume/systems/shape_mesh.hpp"
 #include "guillaume/text_renderable.hpp"
 
@@ -37,27 +38,7 @@ namespace guillaume::systems
 			  ecs::Phase::Render)
 		, _ressourceProvider(ressourceProvider)
 		, _engine(engine)
-		, _defaultFontPath(
-			  "fonts/Material_Symbols_Outlined/"
-			  "MaterialSymbolsOutlined-VariableFont_FILL,GRAD,opsz,wght.ttf")
-		, _glyphCodePath(
-			  "fonts/Material_Symbols_Outlined/"
-			  "MaterialSymbolsOutlined[FILL,GRAD,opsz,wght].codepoints")
 	{
-		_codePoints = _ressourceProvider->loadCodePoints(_glyphCodePath);
-		if (_codePoints) {
-			getLogger().info() << "Loaded code points from " + _glyphCodePath;
-		} else {
-			getLogger().error()
-				<< "Failed to load glyph code asset: " << _glyphCodePath;
-		}
-
-		_hasFont = _ressourceProvider->loadFont(_defaultFontPath) != nullptr;
-		if (!_hasFont) {
-			getLogger().error()
-				<< "Failed to load glyph font: " << _defaultFontPath
-				<< ". Icons will not be rendered.";
-		}
 	}
 
 	GlyphRender::~GlyphRender(void)
@@ -86,18 +67,50 @@ namespace guillaume::systems
 			return;
 		}
 
-		// Without the icon font there is nothing to draw; building the text
-		// renderable would dereference the missing font.
-		if (!_hasFont) {
-			return;
-		}
-
 		const auto &transformComponent =
 			getComponent<components::Transform>(entityIdentifier);
 		const auto &glyphComponent =
 			getComponent<components::Glyph>(entityIdentifier);
 		const auto &colorComponent =
 			getComponent<components::Color>(entityIdentifier);
+
+		// Load the assets of the style the first time an icon uses it, then
+		// keep them for the following frames.
+		auto &styleAssets = _styles[glyphComponent.getStyle()];
+
+		if (!styleAssets.attempted) {
+			const auto paths = glyph::assetPaths(glyphComponent.getStyle());
+
+			styleAssets.fontPath	   = paths.fontPath;
+			styleAssets.codePointsPath = paths.codePointsPath;
+			styleAssets.codePoints =
+				_ressourceProvider->loadCodePoints(styleAssets.codePointsPath);
+
+			if (styleAssets.codePoints) {
+				getLogger().info()
+					<< "Loaded code points from " + styleAssets.codePointsPath;
+			} else {
+				getLogger().error() << "Failed to load glyph code asset: "
+									<< styleAssets.codePointsPath;
+			}
+
+			styleAssets.hasFont =
+				_ressourceProvider->loadFont(styleAssets.fontPath) != nullptr;
+			if (!styleAssets.hasFont) {
+				getLogger().error()
+					<< "Failed to load glyph font: " << styleAssets.fontPath
+					<< ". Icons of this style will not be "
+					   "rendered.";
+			}
+
+			styleAssets.attempted = true;
+		}
+
+		// Without the icon font there is nothing to draw; building the text
+		// renderable would dereference the missing font.
+		if (!styleAssets.hasFont) {
+			return;
+		}
 
 		// A fully transparent color is how widgets hide a child; the text
 		// shader ignores vertex alpha, so submit nothing instead.
@@ -123,8 +136,9 @@ namespace guillaume::systems
 
 		// The code point table can be missing (asset not found); fall back
 		// to the placeholder glyph instead of dereferencing a null table.
-		uint32_t glyphCode =
-			_codePoints ? _codePoints->getCode(glyphComponent.getName()) : 0;
+		uint32_t glyphCode = styleAssets.codePoints
+			? styleAssets.codePoints->getCode(glyphComponent.getName())
+			: 0;
 
 		if (glyphCode == 0) {
 			glyphCode = '?';
@@ -136,7 +150,7 @@ namespace guillaume::systems
 			_ressourceProvider, transformComponent.getPose(),
 			colorComponent.getColor(),
 			utility::graphic::CodePoints::toUtf8(glyphCode),
-			glyphComponent.getFontSize(), _defaultFontPath);
+			glyphComponent.getFontSize(), styleAssets.fontPath);
 
 		// The font may have no outline for this code point (the space glyph,
 		// or the '?' placeholder in the icon font): the mesh is then

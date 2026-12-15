@@ -38,6 +38,8 @@ Versions follow the calendar scheme described in
   `systems::MeasureText` and `systems::TextRender` resolve and use the family
   of the text instead of ignoring it. Unknown families fall back to Roboto
   with one warning per name.
+- The evan example ships the Material Symbols Rounded and Sharp variable
+  fonts with their `.codepoints` files, next to the Outlined ones.
 
 ### Changed
 
@@ -58,12 +60,20 @@ Versions follow the calendar scheme described in
   Roboto family (Thin, ExtraLight, Light, Regular, Medium, SemiBold, Bold,
   ExtraBold, Black); there is no italic because the typescale has no italic
   token.
+- The resource root of an application that uses Rounded or Sharp icons must
+  contain `fonts/Material_Symbols_Rounded/` and/or
+  `fonts/Material_Symbols_Sharp/`, laid out like
+  `fonts/Material_Symbols_Outlined/`. The library still bundles only Roboto.
 
 ### Fixed
 
 
 - `theme::TypeToken::fontFamily` is read by text measurement and rendering
   instead of being ignored (#301).
+- `components::Glyph::Style` now has a visible effect:
+  `systems::MeasureGlyph` and `systems::GlyphRender` load the Material Symbols
+  font and code point table of the style (Outlined, Rounded or Sharp) from
+  `fonts/Material_Symbols_<Family>/` instead of always using Outlined (#196).
 
 ## [2026.7.1] - 2026-12-06
 

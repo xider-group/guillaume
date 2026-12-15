@@ -50,11 +50,15 @@ namespace guillaume::components
 	 *
 	 * @note The name is what selects the drawn glyph. A name missing from
 	 * the table is drawn as `?`.
-	 * @note The systems of the library always draw with the Outlined
-	 * font: the style is stored (and is part of the measure cache key)
-	 * but does not change the drawing.
+	 * @note The style selects the Material Symbols family the icon is
+	 * measured and drawn with: Outlined (the default), Rounded or Sharp.
+	 * The systems load the font and the code point table of a style from
+	 * `fonts/Material_Symbols_<Family>/` in the application's resource
+	 * root; the library bundles only Roboto, so the application provides
+	 * the three directories.
 	 *
 	 * @see systems::MeasureGlyph, systems::GlyphRender, entities::Icon
+	 * @see guillaume::systems::glyph::assetPaths
 	 */
 	class Glyph: public ecs::Component
 	{
@@ -122,11 +126,13 @@ namespace guillaume::components
 		/**
 		 * @brief Set the font family of the icon.
 		 *
-		 * Marks the component changed only when the style differs.
+		 * The next Measure and Render phases load the font of the new
+		 * family, if needed, and draw the icon with it. Marks the
+		 * component changed only when the style differs.
 		 *
-		 * @param style The style; see the class note on what the systems
-		 * do with it.
+		 * @param style The style (Outlined, Rounded or Sharp).
 		 * @return This component, for chaining.
+		 * @see guillaume::systems::glyph::assetPaths
 		 */
 		Glyph &setStyle(const Style &style);
 	};

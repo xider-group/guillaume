@@ -501,12 +501,12 @@ Paper column: the closest Paper `v5.15.4` source(s). `—` means no direct count
 
 - **Paper:** `Icon.tsx`, `MaterialCommunityIcon.tsx`, `CrossFadeIcon.tsx`.
 - **API:** Glyph name/font size/color/style; no image/function source or RTL direction.
-- **Tokens:** Paper defaults to `onSurface`; Guillaume defaults to opaque white (`icon.cpp:50`). `Glyph::Style` (Outlined/Rounded/Sharp) is stored and used in the measurement cache key, but `GlyphRender` always loads Material Symbols Outlined (`sources/systems/glyph_render.cpp:39-43,100-105`), so Rounded/Sharp never render differently.
+- **Tokens:** Paper defaults to `onSurface`; Guillaume defaults to opaque white (`icon.cpp:50`). `Glyph::Style` (Outlined/Rounded/Sharp) selects the Material Symbols family: `GlyphRender` and `MeasureGlyph` load `fonts/Material_Symbols_<Family>/` for the style of the icon (#196).
 - **States:** None in either (parent components handle disabled).
 - **Layout:** Paper sizes frames explicitly; Guillaume derives the bound from glyph measurement.
-- **Tests:** 4 tests cover measure/render, setters, director; no default color or style-render effect.
+- **Tests:** 4 tests cover measure/render, setters, director; no default color test.
 - **Evidence:** `headers/guillaume/entities/icon.hpp:85-113,153-155`; `sources/entities/icon.cpp:46-52`; Paper `Icon.tsx:14-27,64-81,103-165`.
-- **Fix:** default to `OnSurface`, make `Style` select the font or remove the prop, and add image/function sources.
+- **Fix:** default to `OnSurface` and add image/function sources. `Style` now selects the font (#196).
 
 #### `icon_button` — Diverges / P1
 
