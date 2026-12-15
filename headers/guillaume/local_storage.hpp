@@ -48,7 +48,8 @@ namespace guillaume
 	 * platform (see defaultStoragePath()). That default is shared by every
 	 * guillaume application of the user: give the constructor a path of
 	 * your own to keep the items of one application apart. Two
-	 * LocalStorage objects opened on the same path see the same items. The
+	 * LocalStorage objects opened on the same path see the same items, even
+	 * when the objects live on different threads. The
 	 * typed overloads of Storage (numbers, booleans, getItemAs) are
 	 * available.
 	 *
@@ -65,8 +66,10 @@ namespace guillaume
 	 *   error and works in memory instead: nothing is saved. Check
 	 *   isPersistent() when that matters.
 	 * - Every operation takes a lock, so one object can be used from
-	 *   several threads. Another process holding the file is waited for,
-	 *   up to five seconds.
+	 *   several threads. SQLite itself is built thread-safe
+	 *   (`SQLITE_THREADSAFE=1`), so several objects may also be open at
+	 *   once on the same file, one per thread. Another process holding the
+	 *   file is waited for, up to five seconds.
 	 * - The class owns a database connection and is not meant to be copied.
 	 *
 	 * @see Storage

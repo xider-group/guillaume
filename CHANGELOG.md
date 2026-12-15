@@ -9,6 +9,15 @@ Versions follow the calendar scheme described in
 
 ## [Unreleased]
 
+### Fixed
+
+- `LocalStorage` may be used from several threads with one instance each, on
+  the same file: the vendored SQLite is now compiled thread-safe
+  (`SQLITE_THREADSAFE=1`). Two threads each opening their own `LocalStorage`
+  aborted in SQLite's unix VFS (`Assertion failed: (pInode->nShared!=0)`). The
+  per-instance mutex and the busy timeout for other processes are unchanged;
+  see [docs/THREADING_MODEL.md](docs/THREADING_MODEL.md).
+
 ## [2026.9.0] - 2026-12-15
 
 ## [2026.8.0] - 2026-12-15

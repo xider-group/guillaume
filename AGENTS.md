@@ -105,6 +105,11 @@ cmake -S . -B build -DBUILD_DOCS=ON
   - Use `FetchContent_Declare()` + `FetchContent_MakeAvailable()` for external deps; vendor the sources under `third_party/` and point `SOURCE_DIR` at them
   - Link dependencies per-target with `PUBLIC`/`PRIVATE` visibility
   - Set dependency options before `FetchContent_MakeAvailable()` (e.g., `set(GLM_BUILD_TESTS OFF)`)
+  - The vendored SQLite is built with `sqlite3_ENABLE_THREADSAFE=ON`
+    (`SQLITE_THREADSAFE=1`), an approved exception to the dependency defaults:
+    `LocalStorage` supports one connection per thread. An explicit
+    `-Dsqlite3_ENABLE_THREADSAFE=OFF` still selects the old single-threaded
+    build.
 - **Tests**: GoogleTest comes from `third_party/googletest`; add every new test file to the explicit list in `tests/CMakeLists.txt`; `gtest_discover_tests()` registers the cases
 - **Options**: Use `option()` for user-configurable flags
 

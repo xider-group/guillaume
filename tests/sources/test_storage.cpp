@@ -22,12 +22,17 @@
 
 #include "test_storage.hpp"
 
+#include <array>
+#include <atomic>
 #include <chrono>
+#include <cstddef>
+#include <exception>
 #include <filesystem>
 #include <map>
 #include <memory>
 #include <optional>
 #include <string>
+#include <thread>
 #include <vector>
 
 #include <sqlite3.h>
@@ -461,6 +466,72 @@ namespace guillaume::tests
 		EXPECT_LT(elapsed, std::chrono::seconds(2));
 		ASSERT_TRUE(writer.getItem("other").has_value());
 		EXPECT_EQ(*writer.getItem("other"), "written");
+	}
+
+	TEST_F(TestStorage, LocalStorageSupportsTwoThreadsOnTheSameFile)
+	{
+		// One connection per thread on one file. A SQLite built without
+		// thread support aborted in its unix VFS ("pInode->nShared!=0") when
+		// two threads opened and closed their connections together; the
+		// library is now built with SQLITE_THREADSAFE=1.
+		const auto databasePath =
+			TestEnvironment::getDataDirectory() / "two-threaded-storage.db";
+		std::error_code ignored;
+		std::filesystem::remove(databasePath, ignored);
+
+		// Both threads open their storage at the same time, without a sleep.
+		std::atomic<int> ready { 0 };
+		const auto waitForBoth = [&ready](void) {
+			ready.fetch_add(1);
+			while (ready.load() < 2) {
+				std::this_thread::yield();
+			}
+		};
+
+		std::array<std::exception_ptr, 2> errors {};
+		const auto openAndWrite = [&](std::size_t index, const std::string &key,
+									  const std::string &value) {
+			try {
+				waitForBoth();
+				LocalStorage localStorage(databasePath);
+				localStorage.setItem(key, value);
+			} catch (...) {
+				errors[index] = std::current_exception();
+			}
+		};
+
+		std::thread first(openAndWrite, 0, "first", "one");
+		std::thread second(openAndWrite, 1, "second", "two");
+		first.join();
+		second.join();
+
+		ASSERT_FALSE(errors[0]) << "the first thread failed";
+		ASSERT_FALSE(errors[1]) << "the second thread failed";
+
+		// A third connection sees both writes.
+		LocalStorage reader(databasePath);
+		ASSERT_TRUE(reader.isPersistent());
+		const auto firstValue  = reader.getItem("first");
+		const auto secondValue = reader.getItem("second");
+		ASSERT_TRUE(firstValue.has_value());
+		ASSERT_TRUE(secondValue.has_value());
+		EXPECT_EQ(*firstValue, "one");
+		EXPECT_EQ(*secondValue, "two");
+
+		// And the file is not left half-written.
+		sqlite3 *connection = nullptr;
+		ASSERT_EQ(sqlite3_open(databasePath.string().c_str(), &connection),
+				  SQLITE_OK);
+		sqlite3_stmt *integrity = nullptr;
+		ASSERT_EQ(sqlite3_prepare_v2(connection, "PRAGMA integrity_check;", -1,
+									 &integrity, nullptr),
+				  SQLITE_OK);
+		ASSERT_EQ(sqlite3_step(integrity), SQLITE_ROW);
+		EXPECT_STREQ(
+			reinterpret_cast<const char *>(sqlite3_column_text(integrity, 0)),
+			"ok");
+		sqlite3_finalize(integrity);
+		sqlite3_close(connection);
 	}
 
 #if !defined(_WIN32)
